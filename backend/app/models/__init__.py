@@ -51,6 +51,7 @@ from backend.app.models.enterprise import (
     SurgerySchedule,
     TelemedicineSession,
 )
+from backend.app.models.financial_intelligence import DepartmentBudget, HospitalExpense
 from backend.app.models.governance import (
     AccreditationChecklistItem,
     MedicalRecordArchive,
@@ -146,6 +147,7 @@ __all__ = [
     "ClinicalWorkflowTask",
     "Condition",
     "Department",
+    "DepartmentBudget",
     "DisasterRecoveryDrill",
     "DischargePlan",
     "DoctorProfile",
@@ -158,6 +160,7 @@ __all__ = [
     "HospitalAsset",
     "HospitalCommandAlert",
     "HospitalContract",
+    "HospitalExpense",
     "HousekeepingTask",
     "ImagingOrder",
     "Immunization",
