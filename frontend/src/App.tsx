@@ -10,6 +10,7 @@ import { ClinicalWorkspacePage } from "./pages/ClinicalWorkspacePage";
 import { IntelligencePage } from "./pages/IntelligencePage";
 import { BillingPage, OperationsPage } from "./pages/OperationsAndBillingPages";
 import { LabPortalPage, PharmacyPortalPage } from "./pages/LabAndPharmacyPages";
+import { ProgramsAndContinuityPage } from "./pages/ProgramsAndContinuityPage";
 import {
   AdminPortalPage,
   RadiologyPortalPage,
@@ -42,6 +43,7 @@ function ProtectedRoutes() {
         <Route path="/clinical" element={<ClinicalWorkspacePage />} />
         <Route path="/nursing" element={<OperationsPage />} />
         <Route path="/specialty" element={<SpecialtyCarePage />} />
+        <Route path="/programs" element={<ProgramsAndContinuityPage />} />
         <Route path="/laboratory" element={<LabPortalPage />} />
         <Route path="/radiology" element={<RadiologyPortalPage />} />
         <Route path="/pharmacy" element={<PharmacyPortalPage />} />

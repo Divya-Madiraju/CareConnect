@@ -36,6 +36,7 @@ const NAV_ITEMS: NavItem[] = [
   { to: "/clinical", label: "Doctor & EHR", icon: Stethoscope, roles: ["doctor", "nurse", "emergency_clinician", "super_admin"] },
   { to: "/nursing", label: "Nursing, ICU & ED", icon: HeartPulse, roles: ["nurse", "doctor", "emergency_clinician", "hospital_admin", "super_admin"] },
   { to: "/specialty", label: "Specialty Clinics", icon: Activity, roles: ["doctor", "nurse", "super_admin"] },
+  { to: "/programs", label: "Programs & Protocols", icon: ShieldCheck, roles: ["doctor", "nurse", "hospital_admin", "super_admin"] },
   { to: "/laboratory", label: "Laboratory", icon: FlaskConical, roles: ["lab_tech", "doctor", "patient", "super_admin"] },
   { to: "/radiology", label: "Radiology", icon: Scan, roles: ["radiologist", "doctor", "lab_tech", "super_admin"] },
   { to: "/pharmacy", label: "Pharmacy", icon: Pill, roles: ["pharmacist", "doctor", "patient", "super_admin"] },
