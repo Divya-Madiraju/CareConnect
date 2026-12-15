@@ -73,6 +73,12 @@ from backend.app.models.prescription import (
     PrescriptionHistory,
     PrescriptionItem,
 )
+from backend.app.models.support_clinical import (
+    BioMedicalWasteBatch,
+    HandHygieneAudit,
+    InfectionSurveillanceCase,
+    TherapeuticMealOrder,
+)
 
 __all__ = [
     "Admission",
