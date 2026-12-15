@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 
-from sqlalchemy import Boolean, Date, DateTime, Float, ForeignKey, Integer, Numeric, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, Date, DateTime, Float, ForeignKey, Integer, JSON, Numeric, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from backend.app.db.base import (
@@ -54,7 +54,19 @@ class LabSample(Base, UUIDPrimaryKeyMixin, TimestampMixin, TenantMixin):
     specimen_type: Mapped[str] = mapped_column(String(60), nullable=False)
     collected_by_user_id: Mapped[str] = mapped_column(String(36), nullable=False)
     collected_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    processing_status: Mapped[str] = mapped_column(String(32), default="collected", nullable=False)
+    processing_status: Mapped[str] = mapped_column(String(32), default="collected", nullable=False, index=True)
+    rejection_status: Mapped[str] = mapped_column(String(24), default="none", nullable=False, index=True)
+    rejection_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    rejected_by_user_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    rejected_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    recollection_required: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    parent_specimen_id: Mapped[str | None] = mapped_column(
+        ForeignKey("lab_samples.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    collection_attempt: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    lifecycle_history: Mapped[list[dict]] = mapped_column(JSON, default=list, nullable=False)
 
 
 class LabResult(Base, UUIDPrimaryKeyMixin, TimestampMixin, TenantMixin):
@@ -67,12 +79,40 @@ class LabResult(Base, UUIDPrimaryKeyMixin, TimestampMixin, TenantMixin):
     is_abnormal: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     is_critical: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, index=True)
     critical_escalated: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    critical_classification: Mapped[str] = mapped_column(String(32), default="none", nullable=False)
+    criticality_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    acknowledgment_status: Mapped[str] = mapped_column(String(24), default="not_required", nullable=False, index=True)
+    acknowledged_by_user_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    escalation_status: Mapped[str] = mapped_column(String(24), default="none", nullable=False, index=True)
     result_status: Mapped[str] = mapped_column(String(24), default="draft", nullable=False, index=True)  # draft | verified | released
     entered_by_user_id: Mapped[str] = mapped_column(String(36), nullable=False)
     verified_by_user_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     released_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     comments: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class LabQualityControlRun(Base, UUIDPrimaryKeyMixin, TimestampMixin, TenantMixin, AuditAttributionMixin):
+    __tablename__ = "lab_qc_runs"
+
+    test_id: Mapped[str] = mapped_column(ForeignKey("lab_test_catalog.id", ondelete="RESTRICT"), nullable=False, index=True)
+    analyzer_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    control_material_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    control_level: Mapped[str] = mapped_column(String(24), default="level_1", nullable=False)
+    target_mean: Mapped[float] = mapped_column(Float, nullable=False)
+    target_sd: Mapped[float] = mapped_column(Float, nullable=False)
+    expected_low: Mapped[float] = mapped_column(Float, nullable=False)
+    expected_high: Mapped[float] = mapped_column(Float, nullable=False)
+    observed_value: Mapped[float] = mapped_column(Float, nullable=False)
+    z_score: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    qc_status: Mapped[str] = mapped_column(String(24), default="accepted", nullable=False, index=True)
+    westgard_violations: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    performed_by_user_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    performed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+    reviewed_by_user_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    review_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
 class MedicineInventoryItem(Base, UUIDPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, TenantMixin):

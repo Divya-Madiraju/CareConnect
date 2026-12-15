@@ -67,6 +67,7 @@ from backend.app.models.hospital_ops_ext import (
 )
 from backend.app.models.lab_pharmacy import (
     LabOrder,
+    LabQualityControlRun,
     LabResult,
     LabSample,
     LabTestCatalog,
@@ -171,6 +172,7 @@ __all__ = [
     "Invoice",
     "InvoiceItem",
     "LabOrder",
+    "LabQualityControlRun",
     "LabResult",
     "LabSample",
     "LabTestCatalog",
