@@ -5,7 +5,9 @@ from __future__ import annotations
 from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from backend.app.api.v1.auth import router as auth_router
 from backend.app.api.v1.health import router as health_router
+from backend.app.api.v1.organizations import router as organizations_router
 from backend.app.core.config import Settings, get_settings
 from backend.app.core.exceptions import register_exception_handlers
 from backend.app.core.logging import configure_logging
@@ -48,6 +50,8 @@ def create_app(
 
     api_v1 = APIRouter(prefix=cfg.api_v1_prefix)
     api_v1.include_router(health_router)
+    api_v1.include_router(auth_router)
+    api_v1.include_router(organizations_router)
     app.include_router(api_v1)
 
     return app
