@@ -71,4 +71,25 @@ test.describe("CareConnect Live Full-Stack E2E", () => {
     await page.getByRole("link", { name: "Nursing, ICU & ED" }).click();
     await expect(page.getByRole("heading", { name: /Nursing, Beds & Emergency Triage/i })).toBeVisible();
   });
+
+  test("hospital admin inspects Phase 12 Command Center, Finance Intel CSV export & Assets portals live", async ({ page }) => {
+    test.skip(!ORG_ID, "Requires CARECONNECT_DEMO_ORG_ID from seeded backend");
+
+    await page.goto("/");
+    await page.getByLabel(/Organization ID/i).fill(ORG_ID);
+    await page.getByLabel(/Email Address/i).fill("admin@demo.careconnect.org");
+    await page.getByLabel(/Password/i).fill("DemoPass123!");
+    await page.getByRole("button", { name: /Sign in/i }).click();
+
+    await page.getByRole("link", { name: "Command & Workflows" }).click();
+    await expect(page.getByRole("heading", { name: /Hospital Command Center & Clinical Workflows/i })).toBeVisible();
+
+    await page.getByRole("link", { name: "Finance Intel" }).click();
+    await expect(page.getByRole("heading", { name: /Hospital Financial Intelligence & Revenue Cycle/i })).toBeVisible();
+    await page.getByRole("button", { name: /Export Financial Ledger \(CSV\)/i }).click();
+    await expect(page.getByText(/Exported \d+ financial ledger row/i)).toBeVisible();
+
+    await page.getByRole("link", { name: "Assets & Supply" }).click();
+    await expect(page.getByRole("heading", { name: /Hospital Assets, Maintenance & Contracts/i })).toBeVisible();
+  });
 });
