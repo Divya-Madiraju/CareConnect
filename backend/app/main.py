@@ -5,6 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from backend.app.api.v1.ai import router as ai_router
 from backend.app.api.v1.appointments import router as appointments_router
 from backend.app.api.v1.auth import router as auth_router
 from backend.app.api.v1.billing import router as billing_router
@@ -67,6 +68,7 @@ def create_app(
     api_v1.include_router(lab_router)
     api_v1.include_router(pharmacy_router)
     api_v1.include_router(billing_router)
+    api_v1.include_router(ai_router)
     app.include_router(api_v1)
 
     return app
