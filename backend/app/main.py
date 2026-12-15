@@ -23,11 +23,13 @@ from backend.app.api.v1.patients import router as patients_router
 from backend.app.api.v1.prescriptions import router as prescriptions_router
 from backend.app.api.v1.specialty_care import router as specialty_care_router
 from backend.app.api.v1.support_clinical import router as support_clinical_router
+from backend.app.core.cache import CacheService
 from backend.app.core.config import Settings, get_settings
 from backend.app.core.exceptions import register_exception_handlers
 from backend.app.core.logging import configure_logging
 from backend.app.db.session import DatabaseManager
 from backend.app.middleware.request_context import InMemoryRateLimiter, RequestContextMiddleware
+from backend.app.workers.task_queue import TaskQueueService
 
 
 def create_app(
@@ -48,6 +50,8 @@ def create_app(
     )
     app.state.settings = cfg
     app.state.db_manager = db_manager or DatabaseManager(cfg)
+    app.state.cache = CacheService(cfg.redis_url, socket_timeout=0.3)
+    app.state.task_queue = TaskQueueService(cfg.redis_url, socket_timeout=0.3)
 
     register_exception_handlers(app)
 
