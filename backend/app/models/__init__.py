@@ -40,6 +40,12 @@ from backend.app.models.enterprise import (
     SurgerySchedule,
     TelemedicineSession,
 )
+from backend.app.models.governance import (
+    AccreditationChecklistItem,
+    MedicalRecordArchive,
+    StaffCredential,
+    WorkforceShiftLog,
+)
 from backend.app.models.lab_pharmacy import (
     LabOrder,
     LabResult,
