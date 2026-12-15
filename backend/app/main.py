@@ -1,0 +1,56 @@
+"""CareConnect FastAPI application factory and router assembly."""
+
+from __future__ import annotations
+
+from fastapi import APIRouter, FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from backend.app.api.v1.health import router as health_router
+from backend.app.core.config import Settings, get_settings
+from backend.app.core.exceptions import register_exception_handlers
+from backend.app.core.logging import configure_logging
+from backend.app.db.session import DatabaseManager
+from backend.app.middleware.request_context import InMemoryRateLimiter, RequestContextMiddleware
+
+
+def create_app(
+    settings: Settings | None = None,
+    *,
+    db_manager: DatabaseManager | None = None,
+) -> FastAPI:
+    """Build and configure the CareConnect FastAPI application."""
+    cfg = settings or get_settings()
+    configure_logging()
+
+    app = FastAPI(
+        title=cfg.app_name,
+        version=cfg.app_version,
+        description="Enterprise Healthcare Management, Clinical Operations, and Hospital Intelligence Platform",
+        docs_url="/docs",
+        redoc_url="/redoc",
+    )
+    app.state.settings = cfg
+    app.state.db_manager = db_manager or DatabaseManager(cfg)
+
+    register_exception_handlers(app)
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=cfg.cors_origin_list,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+    app.add_middleware(
+        RequestContextMiddleware,
+        rate_limiter=InMemoryRateLimiter(max_requests=cfg.rate_limit_per_minute, window_seconds=60),
+    )
+
+    api_v1 = APIRouter(prefix=cfg.api_v1_prefix)
+    api_v1.include_router(health_router)
+    app.include_router(api_v1)
+
+    return app
+
+
+app = create_app()
