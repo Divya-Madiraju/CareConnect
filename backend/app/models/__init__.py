@@ -57,6 +57,13 @@ from backend.app.models.governance import (
     StaffCredential,
     WorkforceShiftLog,
 )
+from backend.app.models.hospital_ops_ext import (
+    HospitalCommandAlert,
+    HousekeepingTask,
+    IncidentInvestigation,
+    PatientSatisfactionSurvey,
+    PatientTransportRequest,
+)
 from backend.app.models.lab_pharmacy import (
     LabOrder,
     LabResult,
@@ -140,9 +147,12 @@ __all__ = [
     "EmergencyEncounter",
     "Encounter",
     "Hospital",
+    "HospitalCommandAlert",
+    "HousekeepingTask",
     "ImagingOrder",
     "Immunization",
     "ImmunizationCampaignDose",
+    "IncidentInvestigation",
     "InsuranceClaim",
     "InsuranceProvider",
     "Invoice",
@@ -163,7 +173,9 @@ __all__ = [
     "PatientDocument",
     "PatientEmergencyContact",
     "PatientInsurancePolicy",
+    "PatientSatisfactionSurvey",
     "PatientTransfer",
+    "PatientTransportRequest",
     "Payment",
     "PharmacyDispenseRecord",
     "Prescription",
