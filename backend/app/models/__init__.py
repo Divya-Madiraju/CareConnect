@@ -25,6 +25,14 @@ from backend.app.models.ehr import (
     Immunization,
     VitalSign,
 )
+from backend.app.models.enterprise import (
+    BloodUnit,
+    ImagingOrder,
+    MedicalEquipment,
+    SafetyIncidentReport,
+    SurgerySchedule,
+    TelemedicineSession,
+)
 from backend.app.models.lab_pharmacy import (
     LabOrder,
     LabResult,
@@ -65,6 +73,7 @@ __all__ = [
     "Appointment",
     "AuditEvent",
     "Bed",
+    "BloodUnit",
     "Branch",
     "BreakGlassAccessGrant",
     "ClinicalNote",
@@ -76,6 +85,7 @@ __all__ = [
     "EmergencyEncounter",
     "Encounter",
     "Hospital",
+    "ImagingOrder",
     "Immunization",
     "InsuranceClaim",
     "InsuranceProvider",
@@ -85,6 +95,7 @@ __all__ = [
     "LabResult",
     "LabSample",
     "LabTestCatalog",
+    "MedicalEquipment",
     "MedicationReference",
     "MedicineBatch",
     "MedicineInventoryItem",
@@ -104,6 +115,9 @@ __all__ = [
     "PrescriptionItem",
     "Refund",
     "Room",
+    "SafetyIncidentReport",
+    "SurgerySchedule",
+    "TelemedicineSession",
     "User",
     "UserSession",
     "VitalSign",
