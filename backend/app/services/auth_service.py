@@ -126,6 +126,8 @@ class AuthService:
                 outcome="denied",
                 ip_address=ip_address,
             )
+            # Persist failed attempt counter and audit log before raising auth error
+            self.session.commit()
             raise AuthenticationError("Invalid credentials.")
 
         if user.mfa_enabled:
