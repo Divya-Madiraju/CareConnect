@@ -73,6 +73,17 @@ from backend.app.models.prescription import (
     PrescriptionHistory,
     PrescriptionItem,
 )
+from backend.app.models.specialty_care import (
+    BehavioralHealthAssessment,
+    ChemotherapyCycle,
+    DentalProcedure,
+    DialysisSession,
+    NeonatalDeliveryOutcome,
+    ObstetricRecord,
+    OncologyCase,
+    PhysiotherapySession,
+    RehabCarePlan,
+)
 from backend.app.models.support_clinical import (
     BioMedicalWasteBatch,
     HandHygieneAudit,
