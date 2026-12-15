@@ -120,6 +120,13 @@ from backend.app.models.support_clinical import (
     InfectionSurveillanceCase,
     TherapeuticMealOrder,
 )
+from backend.app.models.supply_assets import (
+    HealthcareVendor,
+    HospitalAsset,
+    HospitalContract,
+    MaintenanceWorkOrder,
+    ProcurementOrder,
+)
 
 __all__ = [
     "Admission",
@@ -146,8 +153,11 @@ __all__ = [
     "DrugInteractionReference",
     "EmergencyEncounter",
     "Encounter",
+    "HealthcareVendor",
     "Hospital",
+    "HospitalAsset",
     "HospitalCommandAlert",
+    "HospitalContract",
     "HousekeepingTask",
     "ImagingOrder",
     "Immunization",
@@ -161,6 +171,7 @@ __all__ = [
     "LabResult",
     "LabSample",
     "LabTestCatalog",
+    "MaintenanceWorkOrder",
     "MedicalEquipment",
     "MedicationReference",
     "MedicineBatch",
@@ -182,6 +193,7 @@ __all__ = [
     "PrescriptionHistory",
     "PrescriptionItem",
     "PreventiveCareProgram",
+    "ProcurementOrder",
     "Refund",
     "Room",
     "SafetyIncidentReport",
