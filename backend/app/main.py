@@ -21,6 +21,7 @@ from backend.app.api.v1.operations import router as operations_router
 from backend.app.api.v1.organizations import router as organizations_router
 from backend.app.api.v1.patients import router as patients_router
 from backend.app.api.v1.prescriptions import router as prescriptions_router
+from backend.app.api.v1.research_preventive import router as research_preventive_router
 from backend.app.api.v1.specialty_care import router as specialty_care_router
 from backend.app.api.v1.support_clinical import router as support_clinical_router
 from backend.app.core.cache import CacheService
@@ -87,6 +88,7 @@ def create_app(
     api_v1.include_router(support_clinical_router)
     api_v1.include_router(specialty_care_router)
     api_v1.include_router(governance_router)
+    api_v1.include_router(research_preventive_router)
     api_v1.include_router(analytics_router)
     app.include_router(api_v1)
 

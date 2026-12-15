@@ -79,6 +79,12 @@ from backend.app.models.prescription import (
     PrescriptionHistory,
     PrescriptionItem,
 )
+from backend.app.models.research_preventive import (
+    ClinicalTrialStudy,
+    ImmunizationCampaignDose,
+    PreventiveCareProgram,
+    TrialEnrollment,
+)
 from backend.app.models.specialty_care import (
     BehavioralHealthAssessment,
     ChemotherapyCycle,
@@ -107,6 +113,7 @@ __all__ = [
     "Branch",
     "BreakGlassAccessGrant",
     "ClinicalNote",
+    "ClinicalTrialStudy",
     "Condition",
     "Department",
     "DoctorProfile",
@@ -117,6 +124,7 @@ __all__ = [
     "Hospital",
     "ImagingOrder",
     "Immunization",
+    "ImmunizationCampaignDose",
     "InsuranceClaim",
     "InsuranceProvider",
     "Invoice",
@@ -143,11 +151,13 @@ __all__ = [
     "Prescription",
     "PrescriptionHistory",
     "PrescriptionItem",
+    "PreventiveCareProgram",
     "Refund",
     "Room",
     "SafetyIncidentReport",
     "SurgerySchedule",
     "TelemedicineSession",
+    "TrialEnrollment",
     "User",
     "UserSession",
     "VitalSign",
