@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from backend.app.api.v1.appointments import router as appointments_router
 from backend.app.api.v1.auth import router as auth_router
+from backend.app.api.v1.billing import router as billing_router
 from backend.app.api.v1.ehr import router as ehr_router
 from backend.app.api.v1.health import router as health_router
 from backend.app.api.v1.lab_pharmacy import lab_router, pharmacy_router
@@ -65,6 +66,7 @@ def create_app(
     api_v1.include_router(operations_router)
     api_v1.include_router(lab_router)
     api_v1.include_router(pharmacy_router)
+    api_v1.include_router(billing_router)
     app.include_router(api_v1)
 
     return app
