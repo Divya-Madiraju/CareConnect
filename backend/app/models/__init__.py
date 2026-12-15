@@ -8,6 +8,13 @@ from backend.app.models.appointment import (
 )
 from backend.app.models.audit import AuditEvent
 from backend.app.models.auth import BreakGlassAccessGrant, User, UserSession
+from backend.app.models.critical_care import (
+    AmbulanceDispatch,
+    AmbulanceVehicle,
+    IcuFlowsheetEntry,
+    IcuStay,
+    VentilatorObservation,
+)
 from backend.app.models.billing import (
     InsuranceClaim,
     InsuranceProvider,
