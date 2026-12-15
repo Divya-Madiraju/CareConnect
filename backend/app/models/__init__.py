@@ -8,6 +8,15 @@ from backend.app.models.appointment import (
 )
 from backend.app.models.audit import AuditEvent
 from backend.app.models.auth import BreakGlassAccessGrant, User, UserSession
+from backend.app.models.billing import (
+    InsuranceClaim,
+    InsuranceProvider,
+    Invoice,
+    InvoiceItem,
+    PatientInsurancePolicy,
+    Payment,
+    Refund,
+)
 from backend.app.models.ehr import (
     Allergy,
     ClinicalNote,
@@ -24,6 +33,16 @@ from backend.app.models.lab_pharmacy import (
     MedicineBatch,
     MedicineInventoryItem,
     PharmacyDispenseRecord,
+)
+from backend.app.models.operations import (
+    Admission,
+    Bed,
+    EmergencyEncounter,
+    NursingAssignment,
+    NursingNote,
+    PatientTransfer,
+    Room,
+    Ward,
 )
 from backend.app.models.organization import Branch, Department, Hospital, Organization
 from backend.app.models.patient import (
@@ -58,6 +77,10 @@ __all__ = [
     "Encounter",
     "Hospital",
     "Immunization",
+    "InsuranceClaim",
+    "InsuranceProvider",
+    "Invoice",
+    "InvoiceItem",
     "LabOrder",
     "LabResult",
     "LabSample",
@@ -72,11 +95,14 @@ __all__ = [
     "PatientConsent",
     "PatientDocument",
     "PatientEmergencyContact",
+    "PatientInsurancePolicy",
     "PatientTransfer",
+    "Payment",
     "PharmacyDispenseRecord",
     "Prescription",
     "PrescriptionHistory",
     "PrescriptionItem",
+    "Refund",
     "Room",
     "User",
     "UserSession",
@@ -84,13 +110,3 @@ __all__ = [
     "WaitingListEntry",
     "Ward",
 ]
-from backend.app.models.operations import (
-    Admission,
-    Bed,
-    EmergencyEncounter,
-    NursingAssignment,
-    NursingNote,
-    PatientTransfer,
-    Room,
-    Ward,
-)
