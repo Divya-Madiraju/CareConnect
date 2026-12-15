@@ -1,0 +1,269 @@
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { apiRequest, ApiClientError } from "../services/apiClient";
+import { useAuth } from "../stores/authStore";
+import { EmptyState, SectionCard, StatusBadge } from "../components/ui/Primitives";
+
+interface PatientItem {
+  id: string;
+  mrn: string;
+  first_name: string;
+  last_name: string;
+  date_of_birth: string;
+  gender: string;
+  blood_group: string | null;
+  phone: string;
+  email: string | null;
+  status: string;
+}
+
+interface PaginatedPatients {
+  items: PatientItem[];
+  meta: {
+    page: number;
+    total_items: number;
+    total_pages: number;
+  };
+}
+
+const registerPatientSchema = z.object({
+  first_name: z.string().min(1, "First name is required"),
+  last_name: z.string().min(1, "Last name is required"),
+  date_of_birth: z.string().min(4, "Date of birth is required"),
+  gender: z.enum(["female", "male", "other", "unknown"]),
+  blood_group: z.string().optional(),
+  phone: z.string().min(6, "Phone is required"),
+  email: z.string().email("Invalid email").optional().or(z.literal("")),
+});
+
+type RegisterPatientForm = z.infer<typeof registerPatientSchema>;
+
+export function PatientsPage() {
+  const { accessToken } = useAuth();
+  const queryClient = useQueryClient();
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedPatient, setSelectedPatient] = useState<PatientItem | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ["patients", searchQuery],
+    queryFn: () =>
+      apiRequest<PaginatedPatients>(
+        `/patients?q=${encodeURIComponent(searchQuery)}&page=1&page_size=25`,
+        { token: accessToken }
+      ),
+    enabled: Boolean(accessToken),
+  });
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors },
+  } = useForm<RegisterPatientForm>({
+    resolver: zodResolver(registerPatientSchema),
+    defaultValues: { gender: "female" },
+  });
+
+  const createMutation = useMutation({
+    mutationFn: (values: RegisterPatientForm) =>
+      apiRequest<PatientItem>("/patients", {
+        method: "POST",
+        token: accessToken,
+        body: JSON.stringify({
+          ...values,
+          email: values.email || null,
+          blood_group: values.blood_group || null,
+        }),
+      }),
+    onSuccess: () => {
+      setFormError(null);
+      reset();
+      void queryClient.invalidateQueries({ queryKey: ["patients"] });
+    },
+    onError: (err) => {
+      setFormError(err instanceof ApiClientError ? err.message : "Failed to register patient.");
+    },
+  });
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-lg font-semibold text-slate-900">Patient Registry</h1>
+          <p className="text-xs text-slate-500">
+            Tenant-isolated Master Patient Index with duplicate detection and MRN tracking
+          </p>
+        </div>
+        <StatusBadge variant="info">{data?.meta.total_items ?? 0} Patients</StatusBadge>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-3">
+        <SectionCard title="Register New Patient" className="lg:col-span-1">
+          {formError && (
+            <div role="alert" className="mb-3 rounded border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+              {formError}
+            </div>
+          )}
+          <form onSubmit={handleSubmit((vals) => createMutation.mutate(vals))} className="space-y-3">
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-xs font-medium text-slate-700">First Name</label>
+                <input
+                  {...register("first_name")}
+                  className="mt-1 w-full rounded border border-slate-300 px-2.5 py-1.5 text-sm"
+                />
+                {errors.first_name && <p className="text-xs text-rose-600">{errors.first_name.message}</p>}
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700">Last Name</label>
+                <input
+                  {...register("last_name")}
+                  className="mt-1 w-full rounded border border-slate-300 px-2.5 py-1.5 text-sm"
+                />
+                {errors.last_name && <p className="text-xs text-rose-600">{errors.last_name.message}</p>}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-xs font-medium text-slate-700">Date of Birth</label>
+                <input
+                  type="date"
+                  {...register("date_of_birth")}
+                  className="mt-1 w-full rounded border border-slate-300 px-2.5 py-1.5 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700">Gender</label>
+                <select
+                  {...register("gender")}
+                  className="mt-1 w-full rounded border border-slate-300 px-2.5 py-1.5 text-sm"
+                >
+                  <option value="female">Female</option>
+                  <option value="male">Male</option>
+                  <option value="other">Other</option>
+                  <option value="unknown">Unknown</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-xs font-medium text-slate-700">Phone</label>
+                <input
+                  {...register("phone")}
+                  className="mt-1 w-full rounded border border-slate-300 px-2.5 py-1.5 text-sm"
+                  placeholder="+919800000000"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700">Blood Group</label>
+                <input
+                  {...register("blood_group")}
+                  className="mt-1 w-full rounded border border-slate-300 px-2.5 py-1.5 text-sm"
+                  placeholder="O+"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-700">Email (optional)</label>
+              <input
+                type="email"
+                {...register("email")}
+                className="mt-1 w-full rounded border border-slate-300 px-2.5 py-1.5 text-sm"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={createMutation.isPending}
+              className="w-full rounded-md bg-sky-700 px-4 py-2 text-sm font-medium text-white hover:bg-sky-800 disabled:opacity-60"
+            >
+              {createMutation.isPending ? "Registering..." : "Register Patient"}
+            </button>
+          </form>
+        </SectionCard>
+
+        <SectionCard
+          title="Registered Patients"
+          className="lg:col-span-2"
+          action={
+            <input
+              type="search"
+              aria-label="Search patients"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search MRN, name, or phone..."
+              className="rounded-md border border-slate-300 px-3 py-1.5 text-xs focus:border-sky-600 focus:outline-none"
+            />
+          }
+        >
+          {isLoading ? (
+            <p className="text-xs text-slate-500">Loading patient directory...</p>
+          ) : isError ? (
+            <p className="text-xs text-rose-600">Unable to load patients. Check permissions or API status.</p>
+          ) : !data || data.items.length === 0 ? (
+            <EmptyState
+              title="No matching patients"
+              description="Register a patient on the left or adjust your MRN/name search filter."
+            />
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
+                <thead className="bg-slate-50 text-slate-600">
+                  <tr>
+                    <th className="px-3 py-2 font-semibold">MRN</th>
+                    <th className="px-3 py-2 font-semibold">Name</th>
+                    <th className="px-3 py-2 font-semibold">DOB / Gender</th>
+                    <th className="px-3 py-2 font-semibold">Phone</th>
+                    <th className="px-3 py-2 font-semibold">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {data.items.map((p) => (
+                    <tr
+                      key={p.id}
+                      onClick={() => setSelectedPatient(p)}
+                      className="cursor-pointer hover:bg-sky-50/50"
+                    >
+                      <td className="px-3 py-2 font-mono text-slate-700">{p.mrn}</td>
+                      <td className="px-3 py-2 font-medium text-slate-900">
+                        {p.first_name} {p.last_name}
+                      </td>
+                      <td className="px-3 py-2 text-slate-600">
+                        {p.date_of_birth} &middot; {p.gender}
+                      </td>
+                      <td className="px-3 py-2 text-slate-600">{p.phone}</td>
+                      <td className="px-3 py-2">
+                        <StatusBadge variant={p.status === "active" ? "success" : "neutral"}>
+                          {p.status}
+                        </StatusBadge>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {selectedPatient && (
+            <div className="mt-4 rounded-md border border-sky-200 bg-sky-50/50 p-3 text-xs">
+              <p className="font-semibold text-slate-900">
+                Selected: {selectedPatient.first_name} {selectedPatient.last_name} ({selectedPatient.mrn})
+              </p>
+              <p className="mt-1 text-slate-600">
+                Blood Group: {selectedPatient.blood_group || "Not recorded"} &middot; Email:{" "}
+                {selectedPatient.email || "Not recorded"}
+              </p>
+            </div>
+          )}
+        </SectionCard>
+      </div>
+    </div>
+  );
+}
