@@ -115,6 +115,27 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "analytics:read",
         "workflow:manage",
     },
+    "radiologist": {
+        "patient:read",
+        "ehr:read",
+        "radiology:read",
+        "radiology:order",
+    },
+    "receptionist": {
+        "patient:read",
+        "patient:write",
+        "appointment:read",
+        "appointment:write",
+        "bed:read",
+        "billing:read",
+        "emergency:triage",
+    },
+    "insurance_admin": {
+        "billing:read",
+        "insurance:read",
+        "insurance:write",
+        "patient:read",
+    },
     "super_admin": {"*"},
 }
 
