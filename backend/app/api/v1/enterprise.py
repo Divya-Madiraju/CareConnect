@@ -1,0 +1,299 @@
+"""Advanced enterprise healthcare API routes: telemedicine, blood bank, radiology, surgery, equipment, and quality."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import date, datetime, timezone
+from typing import Literal
+
+from fastapi import APIRouter, Depends, status
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from backend.app.core.exceptions import ClinicalSafetyError, ValidationConflictError
+from backend.app.core.security import AuthenticatedPrincipal, get_current_principal, require_permissions
+from backend.app.db.session import get_db
+from backend.app.models.enterprise import (
+    BloodUnit,
+    ImagingOrder,
+    MedicalEquipment,
+    SafetyIncidentReport,
+    SurgerySchedule,
+    TelemedicineSession,
+)
+from backend.app.repositories.base import TenantScopedRepository
+
+router = APIRouter(prefix="/enterprise", tags=["enterprise-modules"])
+
+
+class TelemedicineCreate(BaseModel):
+    patient_id: str
+    doctor_id: str
+    appointment_id: str | None = None
+    patient_consent_captured: bool
+    identity_verified: bool = True
+
+
+class TelemedicineResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    session_code: str
+    patient_id: str
+    doctor_id: str
+    provider_mode: str
+    join_room_token: str
+    patient_consent_captured: bool
+    identity_verified: bool
+    status: str
+
+
+class BloodUnitCreate(BaseModel):
+    blood_group: Literal["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"]
+    component_type: Literal["packed_rbc", "plasma", "platelets", "whole_blood"] = "packed_rbc"
+    collected_on: date
+    expires_on: date
+    storage_location: str = Field(min_length=2, max_length=80)
+
+
+class BloodIssueRequest(BaseModel):
+    patient_id: str
+    compatibility_verified: bool
+
+
+class BloodUnitResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    unit_code: str
+    blood_group: str
+    component_type: str
+    expires_on: date
+    status: str
+    issued_to_patient_id: str | None
+
+
+class ImagingOrderCreate(BaseModel):
+    patient_id: str
+    modality: Literal["XRAY", "CT", "MRI", "US"]
+    body_part: str = Field(min_length=2, max_length=100)
+    clinical_indication: str = Field(min_length=3)
+
+
+class ImagingReportUpdate(BaseModel):
+    report_findings: str = Field(min_length=3)
+
+
+class ImagingOrderResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    order_number: str
+    patient_id: str
+    modality: str
+    body_part: str
+    status: str
+    report_findings: str | None
+
+
+class SurgeryCreate(BaseModel):
+    patient_id: str
+    lead_surgeon_id: str
+    theatre_room: str = Field(min_length=2, max_length=40)
+    procedure_name: str = Field(min_length=3, max_length=200)
+    scheduled_start: datetime
+    scheduled_end: datetime
+
+
+class SurgeryResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    surgery_number: str
+    theatre_room: str
+    procedure_name: str
+    scheduled_start: datetime
+    scheduled_end: datetime
+    status: str
+
+
+class EquipmentCreate(BaseModel):
+    asset_tag: str = Field(min_length=2, max_length=40)
+    name: str = Field(min_length=2, max_length=160)
+    category: str = Field(min_length=2, max_length=80)
+    branch_id: str
+    next_calibration_date: date | None = None
+
+
+class IncidentCreate(BaseModel):
+    category: Literal["medication_near_miss", "fall", "infection_control", "equipment_fault", "other"]
+    severity: Literal["low", "moderate", "high", "critical"] = "moderate"
+    description: str = Field(min_length=5)
+
+
+@router.post("/telemedicine/sessions", response_model=TelemedicineResponse, status_code=status.HTTP_201_CREATED)
+def create_telemedicine_session(
+    payload: TelemedicineCreate,
+    principal: AuthenticatedPrincipal = Depends(require_permissions("telemedicine:conduct")),
+    db: Session = Depends(get_db),
+) -> TelemedicineResponse:
+    if not payload.patient_consent_captured:
+        raise ClinicalSafetyError("Explicit patient telemedicine consent is required before starting a session.")
+    sess = TelemedicineSession(
+        organization_id=principal.organization_id,
+        created_by=principal.user_id,
+        session_code=f"TEL-{uuid.uuid4().hex[:8].upper()}",
+        patient_id=payload.patient_id,
+        doctor_id=payload.doctor_id,
+        appointment_id=payload.appointment_id,
+        provider_mode="local_demo",
+        join_room_token=f"demo-room-{uuid.uuid4().hex[:12]}",
+        patient_consent_captured=payload.patient_consent_captured,
+        identity_verified=payload.identity_verified,
+        status="active",
+        started_at=datetime.now(timezone.utc),
+    )
+    db.add(sess)
+    db.flush()
+    db.refresh(sess)
+    return TelemedicineResponse.model_validate(sess)
+
+
+@router.post("/blood-bank/units", response_model=BloodUnitResponse, status_code=status.HTTP_201_CREATED)
+def add_blood_unit(
+    payload: BloodUnitCreate,
+    principal: AuthenticatedPrincipal = Depends(require_permissions("lab:result_verify")),
+    db: Session = Depends(get_db),
+) -> BloodUnitResponse:
+    unit = BloodUnit(
+        organization_id=principal.organization_id,
+        created_by=principal.user_id,
+        unit_code=f"BLD-{uuid.uuid4().hex[:8].upper()}",
+        **payload.model_dump(),
+    )
+    db.add(unit)
+    db.flush()
+    db.refresh(unit)
+    return BloodUnitResponse.model_validate(unit)
+
+
+@router.post("/blood-bank/units/{unit_id}/issue", response_model=BloodUnitResponse)
+def issue_blood_unit(
+    unit_id: str,
+    payload: BloodIssueRequest,
+    principal: AuthenticatedPrincipal = Depends(require_permissions("lab:result_verify")),
+    db: Session = Depends(get_db),
+) -> BloodUnitResponse:
+    if not payload.compatibility_verified:
+        raise ClinicalSafetyError("Qualified cross-match compatibility verification is mandatory before blood issue.")
+    unit = TenantScopedRepository(BloodUnit, db).get_by_id(unit_id, principal.organization_id)
+    if unit.status != "available" or unit.expires_on < date.today():
+        raise ValidationConflictError("Blood unit is unavailable or expired.")
+    unit.status = "issued"
+    unit.compatibility_verified_by = principal.user_id
+    unit.issued_to_patient_id = payload.patient_id
+    db.flush()
+    return BloodUnitResponse.model_validate(unit)
+
+
+@router.post("/radiology/orders", response_model=ImagingOrderResponse, status_code=status.HTTP_201_CREATED)
+def create_imaging_order(
+    payload: ImagingOrderCreate,
+    principal: AuthenticatedPrincipal = Depends(require_permissions("radiology:order")),
+    db: Session = Depends(get_db),
+) -> ImagingOrderResponse:
+    order = ImagingOrder(
+        organization_id=principal.organization_id,
+        created_by=principal.user_id,
+        order_number=f"RAD-{uuid.uuid4().hex[:8].upper()}",
+        ordered_by_user_id=principal.user_id,
+        **payload.model_dump(),
+    )
+    db.add(order)
+    db.flush()
+    db.refresh(order)
+    return ImagingOrderResponse.model_validate(order)
+
+
+@router.post("/radiology/orders/{order_id}/verify-report", response_model=ImagingOrderResponse)
+def verify_imaging_report(
+    order_id: str,
+    payload: ImagingReportUpdate,
+    principal: AuthenticatedPrincipal = Depends(require_permissions("radiology:order")),
+    db: Session = Depends(get_db),
+) -> ImagingOrderResponse:
+    order = TenantScopedRepository(ImagingOrder, db).get_by_id(order_id, principal.organization_id)
+    order.report_findings = payload.report_findings
+    order.report_verified_by = principal.user_id
+    order.status = "verified"
+    db.flush()
+    return ImagingOrderResponse.model_validate(order)
+
+
+@router.post("/surgery/schedules", response_model=SurgeryResponse, status_code=status.HTTP_201_CREATED)
+def schedule_surgery(
+    payload: SurgeryCreate,
+    principal: AuthenticatedPrincipal = Depends(require_permissions("ehr:write")),
+    db: Session = Depends(get_db),
+) -> SurgeryResponse:
+    if payload.scheduled_end <= payload.scheduled_start:
+        raise ValidationConflictError("Surgery end time must be after start time.")
+    existing = db.scalars(
+        select(SurgerySchedule).where(
+            SurgerySchedule.organization_id == principal.organization_id,
+            SurgerySchedule.theatre_room == payload.theatre_room,
+            SurgerySchedule.status == "scheduled",
+        )
+    ).all()
+
+    def _utc(dt: datetime) -> datetime:
+        return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt.astimezone(timezone.utc)
+
+    s_start, s_end = _utc(payload.scheduled_start), _utc(payload.scheduled_end)
+    for ex in existing:
+        if s_start < _utc(ex.scheduled_end) and s_end > _utc(ex.scheduled_start):
+            raise ValidationConflictError("Operating theatre room has a conflicting surgery schedule.")
+
+    surgery = SurgerySchedule(
+        organization_id=principal.organization_id,
+        created_by=principal.user_id,
+        surgery_number=f"OT-{uuid.uuid4().hex[:8].upper()}",
+        patient_id=payload.patient_id,
+        lead_surgeon_id=payload.lead_surgeon_id,
+        theatre_room=payload.theatre_room,
+        procedure_name=payload.procedure_name,
+        scheduled_start=s_start,
+        scheduled_end=s_end,
+    )
+    db.add(surgery)
+    db.flush()
+    db.refresh(surgery)
+    return SurgeryResponse.model_validate(surgery)
+
+
+@router.post("/equipment", status_code=status.HTTP_201_CREATED)
+def register_equipment(
+    payload: EquipmentCreate,
+    principal: AuthenticatedPrincipal = Depends(require_permissions("org:write")),
+    db: Session = Depends(get_db),
+) -> dict:
+    eq = MedicalEquipment(organization_id=principal.organization_id, **payload.model_dump())
+    db.add(eq)
+    db.flush()
+    db.refresh(eq)
+    return {"id": eq.id, "asset_tag": eq.asset_tag, "status": eq.status}
+
+
+@router.post("/quality/incidents", status_code=status.HTTP_201_CREATED)
+def report_safety_incident(
+    payload: IncidentCreate,
+    principal: AuthenticatedPrincipal = Depends(get_current_principal),
+    db: Session = Depends(get_db),
+) -> dict:
+    inc = SafetyIncidentReport(
+        organization_id=principal.organization_id,
+        incident_number=f"INC-{uuid.uuid4().hex[:8].upper()}",
+        reported_by_user_id=principal.user_id,
+        **payload.model_dump(),
+    )
+    db.add(inc)
+    db.flush()
+    db.refresh(inc)
+    return {"id": inc.id, "incident_number": inc.incident_number, "status": inc.status}
