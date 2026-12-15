@@ -11,6 +11,11 @@ from ai_engine.appointment_prediction.model import NoShowRiskPredictor
 from ai_engine.demand_forecasting.model import DemandForecaster
 from ai_engine.nlp.clinical_helpers import ClinicalIntelligenceHelpers
 from ai_engine.readmission_analytics.model import ReadmissionRiskModel
+from ai_engine.risk_stratification.model import (
+    BedOccupancyForecaster,
+    ClinicalDocumentationAssistant,
+    ClinicalRiskStratifier,
+)
 from backend.app.core.security import AuthenticatedPrincipal, get_current_principal
 
 router = APIRouter(prefix="/ai", tags=["healthcare-intelligence"])
@@ -18,6 +23,7 @@ router = APIRouter(prefix="/ai", tags=["healthcare-intelligence"])
 _noshow_model = NoShowRiskPredictor()
 _readmission_model = ReadmissionRiskModel()
 _demand_forecaster = DemandForecaster()
+_risk_stratifier = ClinicalRiskStratifier()
 
 
 class NoShowPredictionRequest(BaseModel):
@@ -47,6 +53,30 @@ class TextPayload(BaseModel):
     text: str = Field(min_length=2, max_length=10000)
 
 
+class RiskStratificationRequest(BaseModel):
+    age_years: int = Field(ge=0, le=120)
+    chronic_conditions: int = Field(ge=0, le=30)
+    ed_visits_12m: int = Field(ge=0, le=50)
+    abnormal_labs_30d: int = Field(ge=0, le=50)
+    missed_followups: int = Field(ge=0, le=50)
+    spo2_percent: float | None = Field(default=None, ge=40.0, le=100.0)
+    systolic_bp: int | None = Field(default=None, ge=40, le=300)
+    heart_rate_bpm: int | None = Field(default=None, ge=20, le=280)
+
+
+class BedOccupancyForecastRequest(BaseModel):
+    total_beds: int = Field(gt=0)
+    occupied_history: list[int] = Field(min_length=7, max_length=365)
+    horizon_days: int = Field(default=7, ge=1, le=30)
+
+
+class SoapDraftRequest(BaseModel):
+    chief_complaint: str = Field(min_length=2, max_length=500)
+    vitals_summary: str | None = None
+    clinician_observations: str | None = None
+    working_assessment: str | None = None
+
+
 @router.get("/models")
 def list_model_governance_cards(
     _principal: AuthenticatedPrincipal = Depends(get_current_principal),
@@ -55,6 +85,7 @@ def list_model_governance_cards(
         _noshow_model.governance.to_dict(),
         _readmission_model.governance.to_dict(),
         _demand_forecaster.governance.to_dict(),
+        _risk_stratifier.governance.to_dict(),
         ClinicalIntelligenceHelpers.summarizer_card.to_dict(),
     ]
 
@@ -117,3 +148,27 @@ def suggest_icd10_codes(
     _principal: AuthenticatedPrincipal = Depends(get_current_principal),
 ) -> dict:
     return ClinicalIntelligenceHelpers.suggest_icd10_codes(payload.text)
+
+
+@router.post("/risk-stratification")
+def stratify_patient_risk(
+    payload: RiskStratificationRequest,
+    _principal: AuthenticatedPrincipal = Depends(get_current_principal),
+) -> dict:
+    return _risk_stratifier.stratify(**payload.model_dump())
+
+
+@router.post("/bed-occupancy-forecast")
+def forecast_bed_occupancy(
+    payload: BedOccupancyForecastRequest,
+    _principal: AuthenticatedPrincipal = Depends(get_current_principal),
+) -> dict:
+    return BedOccupancyForecaster.forecast_occupancy(**payload.model_dump())
+
+
+@router.post("/soap-draft")
+def draft_soap_note(
+    payload: SoapDraftRequest,
+    _principal: AuthenticatedPrincipal = Depends(get_current_principal),
+) -> dict:
+    return ClinicalDocumentationAssistant.draft_soap(**payload.model_dump())
