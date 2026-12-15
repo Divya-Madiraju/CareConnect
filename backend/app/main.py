@@ -9,6 +9,7 @@ from backend.app.api.v1.appointments import router as appointments_router
 from backend.app.api.v1.auth import router as auth_router
 from backend.app.api.v1.ehr import router as ehr_router
 from backend.app.api.v1.health import router as health_router
+from backend.app.api.v1.operations import router as operations_router
 from backend.app.api.v1.organizations import router as organizations_router
 from backend.app.api.v1.patients import router as patients_router
 from backend.app.api.v1.prescriptions import router as prescriptions_router
@@ -60,6 +61,7 @@ def create_app(
     api_v1.include_router(appointments_router)
     api_v1.include_router(ehr_router)
     api_v1.include_router(prescriptions_router)
+    api_v1.include_router(operations_router)
     app.include_router(api_v1)
 
     return app

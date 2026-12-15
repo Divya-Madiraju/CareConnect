@@ -16,6 +16,16 @@ from backend.app.models.ehr import (
     Immunization,
     VitalSign,
 )
+from backend.app.models.operations import (
+    Admission,
+    Bed,
+    EmergencyEncounter,
+    NursingAssignment,
+    NursingNote,
+    PatientTransfer,
+    Room,
+    Ward,
+)
 from backend.app.models.organization import Branch, Department, Hospital, Organization
 from backend.app.models.patient import (
     Patient,
@@ -32,9 +42,11 @@ from backend.app.models.prescription import (
 )
 
 __all__ = [
+    "Admission",
     "Allergy",
     "Appointment",
     "AuditEvent",
+    "Bed",
     "Branch",
     "BreakGlassAccessGrant",
     "ClinicalNote",
@@ -43,20 +55,26 @@ __all__ = [
     "DoctorProfile",
     "DoctorSchedule",
     "DrugInteractionReference",
+    "EmergencyEncounter",
     "Encounter",
     "Hospital",
     "Immunization",
     "MedicationReference",
+    "NursingAssignment",
+    "NursingNote",
     "Organization",
     "Patient",
     "PatientConsent",
     "PatientDocument",
     "PatientEmergencyContact",
+    "PatientTransfer",
     "Prescription",
     "PrescriptionHistory",
     "PrescriptionItem",
+    "Room",
     "User",
     "UserSession",
     "VitalSign",
     "WaitingListEntry",
+    "Ward",
 ]
