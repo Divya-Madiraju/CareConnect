@@ -8,6 +8,7 @@ from alembic import context
 from sqlalchemy import engine_from_config, pool
 
 from backend.app.core.config import get_settings
+import backend.app.models  # noqa: F401
 from backend.app.db.base import Base
 
 config = context.config
