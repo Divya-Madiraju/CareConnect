@@ -9,13 +9,16 @@ from pydantic import BaseModel, Field
 
 from ai_engine.appointment_prediction.model import NoShowRiskPredictor
 from ai_engine.demand_forecasting.model import DemandForecaster
+from ai_engine.monitoring.drift import ModelDriftMonitor
 from ai_engine.nlp.clinical_helpers import ClinicalIntelligenceHelpers
 from ai_engine.readmission_analytics.model import ReadmissionRiskModel
+from ai_engine.resource_optimizer.model import HospitalResourceOptimizer
 from ai_engine.risk_stratification.model import (
     BedOccupancyForecaster,
     ClinicalDocumentationAssistant,
     ClinicalRiskStratifier,
 )
+from ai_engine.segmentation.model import OperationalAnomalyDetector, PatientSegmentationModel
 from backend.app.core.security import AuthenticatedPrincipal, get_current_principal
 
 router = APIRouter(prefix="/ai", tags=["healthcare-intelligence"])
@@ -24,6 +27,7 @@ _noshow_model = NoShowRiskPredictor()
 _readmission_model = ReadmissionRiskModel()
 _demand_forecaster = DemandForecaster()
 _risk_stratifier = ClinicalRiskStratifier()
+_segmentation_model = PatientSegmentationModel()
 
 
 class NoShowPredictionRequest(BaseModel):
@@ -87,6 +91,10 @@ def list_model_governance_cards(
         _demand_forecaster.governance.to_dict(),
         _risk_stratifier.governance.to_dict(),
         ClinicalIntelligenceHelpers.summarizer_card.to_dict(),
+        _segmentation_model.governance.to_dict(),
+        OperationalAnomalyDetector.governance.to_dict(),
+        ModelDriftMonitor.governance.to_dict(),
+        HospitalResourceOptimizer.governance.to_dict(),
     ]
 
 
@@ -172,3 +180,78 @@ def draft_soap_note(
     _principal: AuthenticatedPrincipal = Depends(get_current_principal),
 ) -> dict:
     return ClinicalDocumentationAssistant.draft_soap(**payload.model_dump())
+
+
+class PatientSegmentationRequest(BaseModel):
+    visits_12m: int = Field(ge=0, le=365)
+    ed_visits_12m: int = Field(ge=0, le=100)
+    chronic_condition_count: int = Field(ge=0, le=30)
+    days_since_last_visit: int = Field(ge=0, le=3650)
+    missed_appointments_12m: int = Field(ge=0, le=100)
+
+
+class OperationalAnomalyRequest(BaseModel):
+    metric_name: str = Field(min_length=2, max_length=120)
+    baseline_values: list[float] = Field(min_length=3, max_length=365)
+    observed_value: float
+    z_threshold: float = Field(default=3.0, ge=1.0, le=10.0)
+
+
+class DriftCheckRequest(BaseModel):
+    model_id: str = Field(min_length=2, max_length=120)
+    baseline_scores: list[float] = Field(min_length=2, max_length=5000)
+    current_scores: list[float] = Field(min_length=2, max_length=5000)
+    labeled_actuals: list[int] | None = None
+    num_bins: int = Field(default=5, ge=2, le=20)
+
+
+class NurseStaffingOptimizationRequest(BaseModel):
+    general_patients: int = Field(ge=0, le=5000)
+    step_down_patients: int = Field(ge=0, le=2000)
+    icu_patients: int = Field(ge=0, le=1000)
+    available_nurses: int = Field(ge=0, le=5000)
+
+
+class RevenueForecastRequest(BaseModel):
+    monthly_revenue_history: list[float] = Field(min_length=3, max_length=120)
+    horizon_months: int = Field(default=3, ge=1, le=24)
+
+
+@router.post("/segmentation")
+def segment_patient_cohort(
+    payload: PatientSegmentationRequest,
+    _principal: AuthenticatedPrincipal = Depends(get_current_principal),
+) -> dict:
+    return _segmentation_model.segment(**payload.model_dump())
+
+
+@router.post("/anomalies")
+def detect_operational_anomaly(
+    payload: OperationalAnomalyRequest,
+    _principal: AuthenticatedPrincipal = Depends(get_current_principal),
+) -> dict:
+    return OperationalAnomalyDetector.detect(**payload.model_dump())
+
+
+@router.post("/drift-check")
+def check_model_drift(
+    payload: DriftCheckRequest,
+    _principal: AuthenticatedPrincipal = Depends(get_current_principal),
+) -> dict:
+    return ModelDriftMonitor.evaluate_drift(**payload.model_dump())
+
+
+@router.post("/resource-optimization")
+def optimize_hospital_resources(
+    payload: NurseStaffingOptimizationRequest,
+    _principal: AuthenticatedPrincipal = Depends(get_current_principal),
+) -> dict:
+    return HospitalResourceOptimizer.optimize_nurse_staffing(**payload.model_dump())
+
+
+@router.post("/revenue-forecast")
+def forecast_hospital_revenue(
+    payload: RevenueForecastRequest,
+    _principal: AuthenticatedPrincipal = Depends(get_current_principal),
+) -> dict:
+    return HospitalResourceOptimizer.forecast_revenue_series(**payload.model_dump())
