@@ -10,6 +10,7 @@ from backend.app.api.v1.analytics import router as analytics_router
 from backend.app.api.v1.appointments import router as appointments_router
 from backend.app.api.v1.auth import router as auth_router
 from backend.app.api.v1.billing import router as billing_router
+from backend.app.api.v1.clinical_workflow import router as clinical_workflow_router
 from backend.app.api.v1.continuity_protocols import router as continuity_protocols_router
 from backend.app.api.v1.critical_care import router as critical_care_router
 from backend.app.api.v1.ehr import router as ehr_router
@@ -91,6 +92,7 @@ def create_app(
     api_v1.include_router(governance_router)
     api_v1.include_router(research_preventive_router)
     api_v1.include_router(continuity_protocols_router)
+    api_v1.include_router(clinical_workflow_router)
     api_v1.include_router(analytics_router)
     app.include_router(api_v1)
 

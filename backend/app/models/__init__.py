@@ -8,6 +8,11 @@ from backend.app.models.appointment import (
 )
 from backend.app.models.audit import AuditEvent
 from backend.app.models.auth import BreakGlassAccessGrant, User, UserSession
+from backend.app.models.clinical_workflow import (
+    ClinicalHandover,
+    ClinicalWorkflowTask,
+    DischargePlan,
+)
 from backend.app.models.continuity_protocols import (
     CapacityPlanSnapshot,
     ClinicalProtocol,
@@ -119,13 +124,16 @@ __all__ = [
     "Branch",
     "BreakGlassAccessGrant",
     "CapacityPlanSnapshot",
+    "ClinicalHandover",
     "ClinicalNote",
     "ClinicalProtocol",
     "ClinicalReferral",
     "ClinicalTrialStudy",
+    "ClinicalWorkflowTask",
     "Condition",
     "Department",
     "DisasterRecoveryDrill",
+    "DischargePlan",
     "DoctorProfile",
     "DoctorSchedule",
     "DrugInteractionReference",
