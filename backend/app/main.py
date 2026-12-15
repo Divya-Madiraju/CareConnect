@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from backend.app.api.v1.ai import router as ai_router
 from backend.app.api.v1.analytics import router as analytics_router
 from backend.app.api.v1.appointments import router as appointments_router
+from backend.app.api.v1.assets_procurement import router as assets_procurement_router
 from backend.app.api.v1.auth import router as auth_router
 from backend.app.api.v1.billing import router as billing_router
 from backend.app.api.v1.clinical_workflow import router as clinical_workflow_router
@@ -95,6 +96,7 @@ def create_app(
     api_v1.include_router(continuity_protocols_router)
     api_v1.include_router(clinical_workflow_router)
     api_v1.include_router(command_center_router)
+    api_v1.include_router(assets_procurement_router)
     api_v1.include_router(analytics_router)
     app.include_router(api_v1)
 
