@@ -13,6 +13,7 @@ from backend.app.api.v1.critical_care import router as critical_care_router
 from backend.app.api.v1.ehr import router as ehr_router
 from backend.app.api.v1.enterprise import router as enterprise_router
 from backend.app.api.v1.fhir_automation import automation_router, fhir_router
+from backend.app.api.v1.governance import router as governance_router
 from backend.app.api.v1.health import router as health_router
 from backend.app.api.v1.lab_pharmacy import lab_router, pharmacy_router
 from backend.app.api.v1.operations import router as operations_router
@@ -80,6 +81,7 @@ def create_app(
     api_v1.include_router(critical_care_router)
     api_v1.include_router(support_clinical_router)
     api_v1.include_router(specialty_care_router)
+    api_v1.include_router(governance_router)
     app.include_router(api_v1)
 
     return app
