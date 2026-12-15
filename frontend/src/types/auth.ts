@@ -5,7 +5,10 @@ export type UserRole =
   | "emergency_clinician"
   | "pharmacist"
   | "lab_tech"
+  | "radiologist"
+  | "receptionist"
   | "billing_staff"
+  | "insurance_admin"
   | "hospital_admin"
   | "super_admin";
 
