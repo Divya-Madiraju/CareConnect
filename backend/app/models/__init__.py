@@ -16,15 +16,14 @@ from backend.app.models.ehr import (
     Immunization,
     VitalSign,
 )
-from backend.app.models.operations import (
-    Admission,
-    Bed,
-    EmergencyEncounter,
-    NursingAssignment,
-    NursingNote,
-    PatientTransfer,
-    Room,
-    Ward,
+from backend.app.models.lab_pharmacy import (
+    LabOrder,
+    LabResult,
+    LabSample,
+    LabTestCatalog,
+    MedicineBatch,
+    MedicineInventoryItem,
+    PharmacyDispenseRecord,
 )
 from backend.app.models.organization import Branch, Department, Hospital, Organization
 from backend.app.models.patient import (
@@ -59,7 +58,13 @@ __all__ = [
     "Encounter",
     "Hospital",
     "Immunization",
+    "LabOrder",
+    "LabResult",
+    "LabSample",
+    "LabTestCatalog",
     "MedicationReference",
+    "MedicineBatch",
+    "MedicineInventoryItem",
     "NursingAssignment",
     "NursingNote",
     "Organization",
@@ -68,6 +73,7 @@ __all__ = [
     "PatientDocument",
     "PatientEmergencyContact",
     "PatientTransfer",
+    "PharmacyDispenseRecord",
     "Prescription",
     "PrescriptionHistory",
     "PrescriptionItem",
@@ -78,3 +84,13 @@ __all__ = [
     "WaitingListEntry",
     "Ward",
 ]
+from backend.app.models.operations import (
+    Admission,
+    Bed,
+    EmergencyEncounter,
+    NursingAssignment,
+    NursingNote,
+    PatientTransfer,
+    Room,
+    Ward,
+)
