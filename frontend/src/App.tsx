@@ -9,6 +9,13 @@ import { AppointmentsPage } from "./pages/AppointmentsPage";
 import { ClinicalWorkspacePage } from "./pages/ClinicalWorkspacePage";
 import { IntelligencePage } from "./pages/IntelligencePage";
 import { BillingPage, OperationsPage } from "./pages/OperationsAndBillingPages";
+import { LabPortalPage, PharmacyPortalPage } from "./pages/LabAndPharmacyPages";
+import {
+  AdminPortalPage,
+  RadiologyPortalPage,
+  ReceptionPortalPage,
+  SpecialtyCarePage,
+} from "./pages/ExpandedRolePortals";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -29,14 +36,17 @@ function ProtectedRoutes() {
     <AppShell>
       <Routes>
         <Route path="/" element={<PortalHomePage />} />
+        <Route path="/reception" element={<ReceptionPortalPage />} />
         <Route path="/patients" element={<PatientsPage />} />
         <Route path="/appointments" element={<AppointmentsPage />} />
         <Route path="/clinical" element={<ClinicalWorkspacePage />} />
         <Route path="/nursing" element={<OperationsPage />} />
-        <Route path="/laboratory" element={<PortalHomePage sectionTitle="Laboratory Management" />} />
-        <Route path="/pharmacy" element={<PortalHomePage sectionTitle="Pharmacy & Inventory" />} />
+        <Route path="/specialty" element={<SpecialtyCarePage />} />
+        <Route path="/laboratory" element={<LabPortalPage />} />
+        <Route path="/radiology" element={<RadiologyPortalPage />} />
+        <Route path="/pharmacy" element={<PharmacyPortalPage />} />
         <Route path="/billing" element={<BillingPage />} />
-        <Route path="/admin" element={<PortalHomePage sectionTitle="Hospital Administration" />} />
+        <Route path="/admin" element={<AdminPortalPage />} />
         <Route path="/analytics" element={<IntelligencePage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

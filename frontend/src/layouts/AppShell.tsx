@@ -4,12 +4,14 @@ import {
   Activity,
   Building2,
   Calendar,
+  ClipboardCheck,
   CreditCard,
   FileText,
   FlaskConical,
   HeartPulse,
   LogOut,
   Pill,
+  Scan,
   ShieldCheck,
   Stethoscope,
   Users,
@@ -28,13 +30,16 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   { to: "/", label: "Overview", icon: Activity, roles: "all" },
-  { to: "/patients", label: "Patients", icon: Users, roles: ["doctor", "nurse", "emergency_clinician", "hospital_admin", "super_admin"] },
-  { to: "/appointments", label: "Appointments", icon: Calendar, roles: ["patient", "doctor", "nurse", "hospital_admin", "super_admin"] },
+  { to: "/reception", label: "Front Desk", icon: ClipboardCheck, roles: ["receptionist", "hospital_admin", "super_admin"] },
+  { to: "/patients", label: "Patients", icon: Users, roles: ["doctor", "nurse", "emergency_clinician", "receptionist", "hospital_admin", "super_admin"] },
+  { to: "/appointments", label: "Appointments", icon: Calendar, roles: ["patient", "doctor", "nurse", "receptionist", "hospital_admin", "super_admin"] },
   { to: "/clinical", label: "Doctor & EHR", icon: Stethoscope, roles: ["doctor", "nurse", "emergency_clinician", "super_admin"] },
-  { to: "/nursing", label: "Nursing & Wards", icon: HeartPulse, roles: ["nurse", "doctor", "hospital_admin", "super_admin"] },
+  { to: "/nursing", label: "Nursing, ICU & ED", icon: HeartPulse, roles: ["nurse", "doctor", "emergency_clinician", "hospital_admin", "super_admin"] },
+  { to: "/specialty", label: "Specialty Clinics", icon: Activity, roles: ["doctor", "nurse", "super_admin"] },
   { to: "/laboratory", label: "Laboratory", icon: FlaskConical, roles: ["lab_tech", "doctor", "patient", "super_admin"] },
+  { to: "/radiology", label: "Radiology", icon: Scan, roles: ["radiologist", "doctor", "lab_tech", "super_admin"] },
   { to: "/pharmacy", label: "Pharmacy", icon: Pill, roles: ["pharmacist", "doctor", "patient", "super_admin"] },
-  { to: "/billing", label: "Billing & Claims", icon: CreditCard, roles: ["billing_staff", "patient", "hospital_admin", "super_admin"] },
+  { to: "/billing", label: "Billing & Claims", icon: CreditCard, roles: ["billing_staff", "insurance_admin", "patient", "hospital_admin", "super_admin"] },
   { to: "/admin", label: "Hospital Admin", icon: Building2, roles: ["hospital_admin", "super_admin"] },
   { to: "/analytics", label: "Intelligence & AI", icon: FileText, roles: ["hospital_admin", "doctor", "super_admin"] },
 ];
@@ -60,7 +65,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
 
-        <nav aria-label="Primary Workspace Navigation" className="flex-1 space-y-1 p-3">
+        <nav aria-label="Primary Workspace Navigation" className="flex-1 space-y-1 p-3 overflow-y-auto">
           {visibleItems.map((item) => {
             const Icon = item.icon;
             return (
