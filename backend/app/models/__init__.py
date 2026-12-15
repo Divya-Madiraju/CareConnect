@@ -23,6 +23,13 @@ from backend.app.models.patient import (
     PatientDocument,
     PatientEmergencyContact,
 )
+from backend.app.models.prescription import (
+    DrugInteractionReference,
+    MedicationReference,
+    Prescription,
+    PrescriptionHistory,
+    PrescriptionItem,
+)
 
 __all__ = [
     "Allergy",
@@ -35,14 +42,19 @@ __all__ = [
     "Department",
     "DoctorProfile",
     "DoctorSchedule",
+    "DrugInteractionReference",
     "Encounter",
     "Hospital",
     "Immunization",
+    "MedicationReference",
     "Organization",
     "Patient",
     "PatientConsent",
     "PatientDocument",
     "PatientEmergencyContact",
+    "Prescription",
+    "PrescriptionHistory",
+    "PrescriptionItem",
     "User",
     "UserSession",
     "VitalSign",

@@ -11,6 +11,7 @@ from backend.app.api.v1.ehr import router as ehr_router
 from backend.app.api.v1.health import router as health_router
 from backend.app.api.v1.organizations import router as organizations_router
 from backend.app.api.v1.patients import router as patients_router
+from backend.app.api.v1.prescriptions import router as prescriptions_router
 from backend.app.core.config import Settings, get_settings
 from backend.app.core.exceptions import register_exception_handlers
 from backend.app.core.logging import configure_logging
@@ -58,6 +59,7 @@ def create_app(
     api_v1.include_router(patients_router)
     api_v1.include_router(appointments_router)
     api_v1.include_router(ehr_router)
+    api_v1.include_router(prescriptions_router)
     app.include_router(api_v1)
 
     return app
