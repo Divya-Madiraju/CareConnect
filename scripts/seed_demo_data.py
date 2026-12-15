@@ -85,12 +85,12 @@ def seed_demo_environment(settings: Settings | None = None) -> dict[str, str]:
             session.flush()
 
         demo_users = [
-            ("admin@demo.careconnect.local", "Demo Hospital Admin", "hospital_admin"),
-            ("doctor@demo.careconnect.local", "Dr. Ananya Rao (Synthetic)", "doctor"),
-            ("nurse@demo.careconnect.local", "Nurse Kavita Nair (Synthetic)", "nurse"),
-            ("lab@demo.careconnect.local", "Lab Tech Rohan Das (Synthetic)", "lab_tech"),
-            ("pharmacy@demo.careconnect.local", "Pharmacist Meera Iyer (Synthetic)", "pharmacist"),
-            ("billing@demo.careconnect.local", "Billing Coordinator (Synthetic)", "billing_staff"),
+            ("admin@demo.careconnect.org", "Demo Hospital Admin", "hospital_admin"),
+            ("doctor@demo.careconnect.org", "Dr. Ananya Rao (Synthetic)", "doctor"),
+            ("nurse@demo.careconnect.org", "Nurse Kavita Nair (Synthetic)", "nurse"),
+            ("lab@demo.careconnect.org", "Lab Tech Rohan Das (Synthetic)", "lab_tech"),
+            ("pharmacy@demo.careconnect.org", "Pharmacist Meera Iyer (Synthetic)", "pharmacist"),
+            ("billing@demo.careconnect.org", "Billing Coordinator (Synthetic)", "billing_staff"),
         ]
         user_map: dict[str, User] = {}
         for email, full_name, role in demo_users:
@@ -156,7 +156,7 @@ def seed_demo_environment(settings: Settings | None = None) -> dict[str, str]:
                     gender="female",
                     blood_group="O+",
                     phone="+919000000001",
-                    email="patient1@demo.careconnect.local",
+                    email="patient1@demo.careconnect.org",
                 )
             )
 

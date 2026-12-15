@@ -111,16 +111,18 @@ export function PatientsPage() {
           <form onSubmit={handleSubmit((vals) => createMutation.mutate(vals))} className="space-y-3">
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block text-xs font-medium text-slate-700">First Name</label>
+                <label htmlFor="patient-first-name" className="block text-xs font-medium text-slate-700">First Name</label>
                 <input
+                  id="patient-first-name"
                   {...register("first_name")}
                   className="mt-1 w-full rounded border border-slate-300 px-2.5 py-1.5 text-sm"
                 />
                 {errors.first_name && <p className="text-xs text-rose-600">{errors.first_name.message}</p>}
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700">Last Name</label>
+                <label htmlFor="patient-last-name" className="block text-xs font-medium text-slate-700">Last Name</label>
                 <input
+                  id="patient-last-name"
                   {...register("last_name")}
                   className="mt-1 w-full rounded border border-slate-300 px-2.5 py-1.5 text-sm"
                 />
@@ -130,16 +132,18 @@ export function PatientsPage() {
 
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block text-xs font-medium text-slate-700">Date of Birth</label>
+                <label htmlFor="patient-dob" className="block text-xs font-medium text-slate-700">Date of Birth</label>
                 <input
+                  id="patient-dob"
                   type="date"
                   {...register("date_of_birth")}
                   className="mt-1 w-full rounded border border-slate-300 px-2.5 py-1.5 text-sm"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700">Gender</label>
+                <label htmlFor="patient-gender" className="block text-xs font-medium text-slate-700">Gender</label>
                 <select
+                  id="patient-gender"
                   {...register("gender")}
                   className="mt-1 w-full rounded border border-slate-300 px-2.5 py-1.5 text-sm"
                 >
@@ -153,16 +157,18 @@ export function PatientsPage() {
 
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block text-xs font-medium text-slate-700">Phone</label>
+                <label htmlFor="patient-phone" className="block text-xs font-medium text-slate-700">Phone</label>
                 <input
+                  id="patient-phone"
                   {...register("phone")}
                   className="mt-1 w-full rounded border border-slate-300 px-2.5 py-1.5 text-sm"
                   placeholder="+919800000000"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700">Blood Group</label>
+                <label htmlFor="patient-blood-group" className="block text-xs font-medium text-slate-700">Blood Group</label>
                 <input
+                  id="patient-blood-group"
                   {...register("blood_group")}
                   className="mt-1 w-full rounded border border-slate-300 px-2.5 py-1.5 text-sm"
                   placeholder="O+"
@@ -171,8 +177,9 @@ export function PatientsPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700">Email (optional)</label>
+              <label htmlFor="patient-email" className="block text-xs font-medium text-slate-700">Email (optional)</label>
               <input
+                id="patient-email"
                 type="email"
                 {...register("email")}
                 className="mt-1 w-full rounded border border-slate-300 px-2.5 py-1.5 text-sm"
