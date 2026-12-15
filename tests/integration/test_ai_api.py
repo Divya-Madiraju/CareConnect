@@ -29,7 +29,8 @@ def test_ai_endpoints_governance_and_predictions() -> None:
 
     cards = client.get("/api/v1/ai/models", headers=headers)
     assert cards.status_code == 200
-    assert len(cards.json()) == 4
+    assert len(cards.json()) >= 5
+    assert any(c["model_id"] == "clinical-risk-stratifier-v1" for c in cards.json())
 
     noshow = client.post(
         "/api/v1/ai/no-show-risk",
