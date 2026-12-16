@@ -5,7 +5,7 @@ WARNING: Generates strictly synthetic demonstration records only. Never use real
 
 from __future__ import annotations
 
-from datetime import date, time
+from datetime import date, time, timedelta
 
 from sqlalchemy import select
 
@@ -15,11 +15,13 @@ from backend.app.core.security import hash_password
 from backend.app.db.session import DatabaseManager
 from backend.app.models.appointment import DoctorProfile, DoctorSchedule
 from backend.app.models.auth import User
-from backend.app.models.lab_pharmacy import LabTestCatalog
+from backend.app.models.enterprise import BloodUnit
+from backend.app.models.lab_pharmacy import LabTestCatalog, MedicineBatch, MedicineInventoryItem
 from backend.app.models.operations import Bed, Room, Ward
 from backend.app.models.organization import Branch, Department, Hospital, Organization
 from backend.app.models.patient import Patient
 from backend.app.models.prescription import DrugInteractionReference, MedicationReference
+from backend.app.models.radiology_ris import RadiologyModality
 
 
 def seed_demo_environment(settings: Settings | None = None) -> dict[str, str]:
@@ -222,7 +224,64 @@ def seed_demo_environment(settings: Settings | None = None) -> dict[str, str]:
                 )
             )
 
-    return {"organization_id": org.id, "organization_code": org.code}
+        if session.scalar(select(MedicineInventoryItem).where(MedicineInventoryItem.organization_id == org.id)) is None:
+            med = MedicineInventoryItem(
+                organization_id=org.id,
+                sku="PAR-500-DEMO",
+                brand_name="Dolo 500 Synthetic",
+                generic_name="acetaminophen",
+                form="tablet",
+                reorder_level=30,
+                unit_price=2.5,
+            )
+            session.add(med)
+            session.flush()
+            session.add(
+                MedicineBatch(
+                    organization_id=org.id,
+                    medicine_id=med.id,
+                    batch_number="DEMO-B01",
+                    supplier_name="CareSupply Synthetic",
+                    expiry_date=date.today() + timedelta(days=180),
+                    quantity_available=120,
+                    unit_cost=1.2,
+                )
+            )
+
+        if session.scalar(select(RadiologyModality).where(RadiologyModality.organization_id == org.id)) is None:
+            session.add(
+                RadiologyModality(
+                    organization_id=org.id,
+                    modality_code="CT-DEMO-01",
+                    name="64-Slice Synthetic CT",
+                    modality_type="CT",
+                    department_id=dept.id,
+                    location="Imaging Wing L1",
+                    operational_status="active",
+                    is_available=True,
+                )
+            )
+
+        if session.scalar(select(BloodUnit).where(BloodUnit.organization_id == org.id)) is None:
+            for unit_code, bg in (("BU-DEMO-ON", "O-"), ("BU-DEMO-AP", "A+")):
+                session.add(
+                    BloodUnit(
+                        organization_id=org.id,
+                        unit_code=unit_code,
+                        blood_group=bg,
+                        component_type="packed_rbc",
+                        collected_on=date.today() - timedelta(days=3),
+                        expires_on=date.today() + timedelta(days=35),
+                        storage_location="Fridge-A1",
+                        status="available",
+                    )
+                )
+
+    return {
+        "organization_id": org.id,
+        "organization_code": org.code,
+        "demo_modules": "core,pharmacy_fefo,ris_modality,blood_bank",
+    }
 
 
 if __name__ == "__main__":
