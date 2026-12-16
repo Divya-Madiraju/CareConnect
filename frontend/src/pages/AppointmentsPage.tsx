@@ -23,6 +23,23 @@ interface AppointmentItem {
   reason: string | null;
 }
 
+interface WaitlistItem {
+  id: string;
+  patient_id: string;
+  doctor_id: string;
+  preferred_date: string;
+  priority: string;
+  status: string;
+}
+
+interface ProviderAvailability {
+  doctor_id: string;
+  doctor_name: string;
+  specialization: string;
+  total_slots: number;
+  available_slots: number;
+}
+
 export function AppointmentsPage() {
   const { accessToken } = useAuth();
   const queryClient = useQueryClient();
@@ -30,6 +47,7 @@ export function AppointmentsPage() {
   const [patientId, setPatientId] = useState("");
   const [scheduledStart, setScheduledStart] = useState("");
   const [reason, setReason] = useState("");
+  const [targetDate, setTargetDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [message, setMessage] = useState<string | null>(null);
 
   const doctorsQuery = useQuery({
@@ -41,6 +59,22 @@ export function AppointmentsPage() {
   const calendarQuery = useQuery({
     queryKey: ["calendar"],
     queryFn: () => apiRequest<AppointmentItem[]>("/appointments/calendar", { token: accessToken }),
+    enabled: Boolean(accessToken),
+  });
+
+  const availabilityQuery = useQuery({
+    queryKey: ["availability-matrix", targetDate],
+    queryFn: () =>
+      apiRequest<ProviderAvailability[]>(
+        `/appointments/availability-matrix?target_date=${encodeURIComponent(targetDate)}`,
+        { token: accessToken }
+      ),
+    enabled: Boolean(accessToken && targetDate),
+  });
+
+  const waitlistQuery = useQuery({
+    queryKey: ["waitlist"],
+    queryFn: () => apiRequest<WaitlistItem[]>("/appointments/waitlist", { token: accessToken }),
     enabled: Boolean(accessToken),
   });
 
@@ -203,6 +237,70 @@ export function AppointmentsPage() {
                 </tbody>
               </table>
             </div>
+          )}
+        </SectionCard>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <SectionCard
+          title="Provider Availability Matrix"
+          action={
+            <input
+              type="date"
+              aria-label="Availability target date"
+              value={targetDate}
+              onChange={(e) => setTargetDate(e.target.value)}
+              className="rounded border border-slate-300 px-2 py-1 text-xs"
+            />
+          }
+        >
+          {!availabilityQuery.data || availabilityQuery.data.length === 0 ? (
+            <EmptyState
+              title="No provider slots configured"
+              description="Configure doctor schedules to see real-time slot capacity across departments."
+            />
+          ) : (
+            <ul className="space-y-2 text-xs">
+              {availabilityQuery.data.map((row) => (
+                <li
+                  key={row.doctor_id}
+                  className="flex items-center justify-between rounded border border-slate-200 px-3 py-2"
+                >
+                  <div>
+                    <p className="font-semibold text-slate-800">{row.doctor_name}</p>
+                    <p className="text-slate-500">{row.specialization}</p>
+                  </div>
+                  <StatusBadge variant={row.available_slots > 0 ? "success" : "warning"}>
+                    {row.available_slots}/{row.total_slots} open
+                  </StatusBadge>
+                </li>
+              ))}
+            </ul>
+          )}
+        </SectionCard>
+
+        <SectionCard title="Priority Waitlist Queue">
+          {!waitlistQuery.data || waitlistQuery.data.length === 0 ? (
+            <EmptyState
+              title="Waitlist Clear"
+              description="Patients waiting for earlier cancellations will appear here."
+            />
+          ) : (
+            <ul className="space-y-2 text-xs">
+              {waitlistQuery.data.map((entry) => (
+                <li
+                  key={entry.id}
+                  className="flex items-center justify-between rounded border border-slate-200 px-3 py-2"
+                >
+                  <span>
+                    Preferred: {entry.preferred_date} &middot; {entry.patient_id.slice(0, 8)}
+                  </span>
+                  <StatusBadge variant={entry.priority === "urgent" ? "danger" : "info"}>
+                    {entry.priority}
+                  </StatusBadge>
+                </li>
+              ))}
+            </ul>
           )}
         </SectionCard>
       </div>
