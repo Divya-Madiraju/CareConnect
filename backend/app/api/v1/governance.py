@@ -178,16 +178,48 @@ def add_accreditation_item(
 
 @router.get("/quality/accreditation/readiness")
 def accreditation_readiness_summary(
+    framework: str | None = Query(default=None),
     principal: AuthenticatedPrincipal = Depends(require_permissions("org:read")),
     db: Session = Depends(get_db),
 ) -> dict:
-    rows = db.scalars(
-        select(AccreditationChecklistItem).where(
-            AccreditationChecklistItem.organization_id == principal.organization_id
-        )
-    ).all()
+    stmt = select(AccreditationChecklistItem).where(
+        AccreditationChecklistItem.organization_id == principal.organization_id
+    )
+    if framework:
+        stmt = stmt.where(AccreditationChecklistItem.framework == framework)
+    rows = db.scalars(stmt).all()
     total = len(rows)
     max_points = total * 10
     earned = sum(r.score_points for r in rows)
     pct = round((earned / max_points) * 100.0, 2) if max_points else 0.0
-    return {"total_items": total, "earned_points": earned, "max_points": max_points, "readiness_percent": pct}
+    gaps = [
+        {"standard_code": r.standard_code, "chapter_title": r.chapter_title, "compliance_status": r.compliance_status}
+        for r in rows
+        if r.compliance_status != "compliant"
+    ]
+    return {
+        "total_items": total,
+        "earned_points": earned,
+        "max_points": max_points,
+        "readiness_percent": pct,
+        "non_compliant_or_partial_gaps": gaps,
+    }
+
+
+@router.get("/workforce/shifts/fatigue-summary")
+def workforce_fatigue_summary(
+    principal: AuthenticatedPrincipal = Depends(require_permissions("staff:read")),
+    db: Session = Depends(get_db),
+) -> dict:
+    rows = list(
+        db.scalars(
+            select(WorkforceShiftLog).where(WorkforceShiftLog.organization_id == principal.organization_id)
+        ).all()
+    )
+    fatigue_logs = [r for r in rows if r.fatigue_alert]
+    return {
+        "total_shift_logs": len(rows),
+        "fatigue_alert_count": len(fatigue_logs),
+        "total_overtime_hours": round(sum(float(r.overtime_hours) for r in rows), 2),
+        "flagged_user_ids": sorted({r.user_id for r in fatigue_logs}),
+    }

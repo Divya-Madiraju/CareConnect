@@ -70,3 +70,9 @@ def test_archiving_workforce_and_accreditation_readiness() -> None:
     client.post("/api/v1/governance/quality/accreditation", json={"framework": "NABH", "standard_code": "MOM.2", "chapter_title": "Medication Safety", "compliance_status": "partial"}, headers=admin_h)
     readiness = client.get("/api/v1/governance/quality/accreditation/readiness", headers=admin_h).json()
     assert readiness["readiness_percent"] == 75.0
+    assert len(readiness["non_compliant_or_partial_gaps"]) == 1
+
+    fatigue = client.get("/api/v1/governance/workforce/shifts/fatigue-summary", headers=admin_h)
+    assert fatigue.status_code == 200
+    assert fatigue.json()["fatigue_alert_count"] == 1
+    assert fatigue.json()["total_overtime_hours"] == 14.0
