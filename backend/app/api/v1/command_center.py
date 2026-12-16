@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Literal
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
@@ -130,6 +130,24 @@ def raise_command_alert(
 ) -> CommandAlertResponse:
     alert = HospitalCommandService(db).create_command_alert(principal, **payload.model_dump())
     return CommandAlertResponse.model_validate(alert)
+
+
+@router.get("/alerts", response_model=list[CommandAlertResponse])
+def list_command_alerts(
+    status_filter: str | None = Query(default=None, alias="status"),
+    principal: AuthenticatedPrincipal = Depends(require_permissions("bed:read")),
+    db: Session = Depends(get_db),
+) -> list[CommandAlertResponse]:
+    rows = HospitalCommandService(db).list_command_alerts(principal.organization_id, status_filter=status_filter)
+    return [CommandAlertResponse.model_validate(r) for r in rows]
+
+
+@router.get("/experience-metrics")
+def get_experience_and_ancillary_metrics(
+    principal: AuthenticatedPrincipal = Depends(require_permissions("bed:read")),
+    db: Session = Depends(get_db),
+) -> dict:
+    return HospitalCommandService(db).get_experience_and_ancillary_metrics(principal.organization_id)
 
 
 @router.post("/transport", response_model=TransportResponse, status_code=status.HTTP_201_CREATED)

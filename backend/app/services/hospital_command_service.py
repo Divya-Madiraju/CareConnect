@@ -284,3 +284,38 @@ class HospitalCommandService:
             comments=comments,
         )
         return self.survey_repo.create(survey)
+
+    def list_command_alerts(self, organization_id: str, *, status_filter: str | None = None) -> list[HospitalCommandAlert]:
+        stmt = select(HospitalCommandAlert).where(HospitalCommandAlert.organization_id == organization_id)
+        if status_filter:
+            stmt = stmt.where(HospitalCommandAlert.status == status_filter)
+        return list(self.session.scalars(stmt.order_by(HospitalCommandAlert.created_at.desc())).all())
+
+    def get_experience_and_ancillary_metrics(self, organization_id: str) -> dict:
+        surveys = list(
+            self.session.scalars(
+                select(PatientSatisfactionSurvey).where(PatientSatisfactionSurvey.organization_id == organization_id)
+            ).all()
+        )
+        promoters = sum(1 for s in surveys if s.nps_score >= 9)
+        detractors = sum(1 for s in surveys if s.nps_score <= 6)
+        nps = round(((promoters - detractors) / len(surveys)) * 100.0, 2) if surveys else 0.0
+
+        transports = list(
+            self.session.scalars(
+                select(PatientTransportRequest).where(PatientTransportRequest.organization_id == organization_id)
+            ).all()
+        )
+        housekeeping = list(
+            self.session.scalars(
+                select(HousekeepingTask).where(HousekeepingTask.organization_id == organization_id)
+            ).all()
+        )
+        return {
+            "survey_count": len(surveys),
+            "net_promoter_score": nps,
+            "transport_completed": sum(1 for t in transports if t.status == "completed"),
+            "transport_total": len(transports),
+            "housekeeping_verified": sum(1 for h in housekeeping if h.status == "verified"),
+            "housekeeping_total": len(housekeeping),
+        }

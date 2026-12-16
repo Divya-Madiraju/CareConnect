@@ -122,3 +122,9 @@ def test_command_center_transport_housekeeping_rca_and_satisfaction() -> None:
     assert data["active_command_alerts"] == 1
     assert data["total_beds"] == 1
     assert data["avg_satisfaction_score"] == 5.0
+
+    assert len(client.get("/api/v1/command-center/alerts?status=active", headers=admin_h).json()) == 1
+    exp = client.get("/api/v1/command-center/experience-metrics", headers=admin_h)
+    assert exp.status_code == 200
+    assert exp.json()["net_promoter_score"] == 100.0
+    assert exp.json()["housekeeping_verified"] == 1
