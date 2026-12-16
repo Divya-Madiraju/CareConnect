@@ -41,6 +41,12 @@ class AbdmConsentPreviewRequest(BaseModel):
     purpose: str = Field(min_length=3, max_length=160)
 
 
+class AbdmCareContextLinkRequest(BaseModel):
+    patient_id: str
+    abha_id: str = Field(min_length=14, max_length=20)
+    care_contexts: list[str] = Field(min_length=1)
+
+
 class WorkflowTriggerRequest(BaseModel):
     trigger_event: str = Field(min_length=3, max_length=100)
     recipient: str = Field(min_length=2, max_length=160)
@@ -128,6 +134,20 @@ def abdm_sandbox_consent_preview(
     return AbdmSandboxAdapter.create_consent_artifact_preview(
         abha_id=payload.abha_id,
         purpose=payload.purpose,
+    )
+
+
+@fhir_router.post("/abdm/sandbox/care-context-link")
+def abdm_sandbox_care_context_link(
+    payload: AbdmCareContextLinkRequest,
+    principal: AuthenticatedPrincipal = Depends(require_permissions("ehr:read")),
+    db: Session = Depends(get_db),
+) -> dict:
+    patient = TenantScopedRepository(Patient, db).get_by_id(payload.patient_id, principal.organization_id)
+    return AbdmSandboxAdapter.link_care_context_preview(
+        patient_mrn=patient.mrn,
+        abha_id=payload.abha_id,
+        care_contexts=payload.care_contexts,
     )
 
 
