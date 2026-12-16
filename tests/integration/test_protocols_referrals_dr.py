@@ -160,3 +160,13 @@ def test_protocols_referrals_capacity_surge_and_disaster_recovery_workflows() ->
     )
     assert dr_fail.status_code == 201
     assert dr_fail.json()["outcome"] == "failed"
+
+    refs = client.get("/api/v1/continuity/referrals?status=completed", headers=doc_h)
+    assert refs.status_code == 200
+    assert len(refs.json()) == 1
+
+    csum = client.get("/api/v1/continuity/summary", headers=admin_h)
+    assert csum.status_code == 200
+    assert csum.json()["approved_protocols"] == 1
+    assert csum.json()["critical_surge_snapshots"] == 1
+    assert csum.json()["dr_pass_rate_pct"] == 50.0
