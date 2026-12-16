@@ -16,11 +16,13 @@ from backend.app.schemas.ehr import (
     ConditionCreate,
     ConditionResponse,
     EncounterCompleteRequest,
+    EncounterCompletenessResponse,
     EncounterCreate,
     EncounterResponse,
     ImmunizationCreate,
     ImmunizationResponse,
     LongitudinalRecordResponse,
+    News2Response,
     VitalSignCreate,
     VitalSignResponse,
 )
@@ -124,3 +126,23 @@ def get_longitudinal_record(
     db: Session = Depends(get_db),
 ) -> LongitudinalRecordResponse:
     return EhrService(db).get_longitudinal_record(principal.organization_id, patient_id)
+
+
+@router.get("/patients/{patient_id}/news2", response_model=News2Response)
+def get_patient_news2_score(
+    patient_id: str,
+    principal: AuthenticatedPrincipal = Depends(require_permissions("ehr:read")),
+    db: Session = Depends(get_db),
+) -> News2Response:
+    return News2Response.model_validate(EhrService(db).get_latest_news2(principal.organization_id, patient_id))
+
+
+@router.get("/encounters/{encounter_id}/completeness", response_model=EncounterCompletenessResponse)
+def get_encounter_completeness(
+    encounter_id: str,
+    principal: AuthenticatedPrincipal = Depends(require_permissions("ehr:read")),
+    db: Session = Depends(get_db),
+) -> EncounterCompletenessResponse:
+    return EncounterCompletenessResponse.model_validate(
+        EhrService(db).get_encounter_completeness(principal.organization_id, encounter_id)
+    )

@@ -337,3 +337,160 @@ class EhrService:
             vitals=[VitalSignResponse.model_validate(v) for v in vitals],
             immunizations=[ImmunizationResponse.model_validate(i) for i in immunizations],
         )
+
+    @staticmethod
+    def compute_news2_from_vital(vital: VitalSign) -> tuple[int, str, dict[str, int]]:
+        """Calculate advisory NEWS2 aggregate score and clinical escalation band."""
+        scores: dict[str, int] = {}
+        rr = vital.respiratory_rate
+        if rr is not None:
+            if rr <= 8 or rr >= 25:
+                scores["respiratory_rate"] = 3
+            elif 21 <= rr <= 24:
+                scores["respiratory_rate"] = 2
+            elif 9 <= rr <= 11:
+                scores["respiratory_rate"] = 1
+            else:
+                scores["respiratory_rate"] = 0
+
+        spo2 = vital.spo2_percent
+        if spo2 is not None:
+            if spo2 <= 91:
+                scores["spo2_percent"] = 3
+            elif 92 <= spo2 <= 93:
+                scores["spo2_percent"] = 2
+            elif 94 <= spo2 <= 95:
+                scores["spo2_percent"] = 1
+            else:
+                scores["spo2_percent"] = 0
+
+        sbp = vital.systolic_bp
+        if sbp is not None:
+            if sbp <= 90 or sbp >= 220:
+                scores["systolic_bp"] = 3
+            elif 91 <= sbp <= 100:
+                scores["systolic_bp"] = 2
+            elif 101 <= sbp <= 110:
+                scores["systolic_bp"] = 1
+            else:
+                scores["systolic_bp"] = 0
+
+        hr = vital.heart_rate_bpm
+        if hr is not None:
+            if hr <= 40 or hr >= 131:
+                scores["heart_rate_bpm"] = 3
+            elif 111 <= hr <= 130:
+                scores["heart_rate_bpm"] = 2
+            elif (41 <= hr <= 50) or (91 <= hr <= 110):
+                scores["heart_rate_bpm"] = 1
+            else:
+                scores["heart_rate_bpm"] = 0
+
+        temp = vital.temperature_c
+        if temp is not None:
+            if temp <= 35.0:
+                scores["temperature_c"] = 3
+            elif temp >= 39.1:
+                scores["temperature_c"] = 2
+            elif (35.1 <= temp <= 36.0) or (38.1 <= temp <= 39.0):
+                scores["temperature_c"] = 1
+            else:
+                scores["temperature_c"] = 0
+
+        total = sum(scores.values())
+        has_single_three = any(v == 3 for v in scores.values())
+        if total >= 7:
+            band = "high"
+        elif total >= 5:
+            band = "medium"
+        elif has_single_three:
+            band = "low_medium"
+        else:
+            band = "low"
+        return total, band, scores
+
+    def get_latest_news2(self, organization_id: str, patient_id: str) -> dict:
+        patient = self.patient_repo.get_by_id(patient_id, organization_id)
+        latest = self.session.scalar(
+            select(VitalSign)
+            .where(VitalSign.organization_id == organization_id, VitalSign.patient_id == patient.id)
+            .order_by(desc(VitalSign.recorded_at))
+        )
+        if latest is None:
+            return {
+                "patient_id": patient.id,
+                "vital_sign_id": None,
+                "recorded_at": None,
+                "total_score": 0,
+                "risk_band": "low",
+                "parameter_scores": {},
+                "advisory_note": "No vitals recorded yet; advisory score requires vital sign measurements.",
+            }
+        total, band, scores = self.compute_news2_from_vital(latest)
+        return {
+            "patient_id": patient.id,
+            "vital_sign_id": latest.id,
+            "recorded_at": latest.recorded_at,
+            "total_score": total,
+            "risk_band": band,
+            "parameter_scores": scores,
+            "advisory_note": "Advisory NEWS2 screening score; clinician assessment required for escalation.",
+        }
+
+    def get_encounter_completeness(self, organization_id: str, encounter_id: str) -> dict:
+        encounter = self.encounter_repo.get_by_id(encounter_id, organization_id)
+        vitals = self.session.scalar(
+            select(VitalSign).where(
+                VitalSign.organization_id == organization_id,
+                VitalSign.encounter_id == encounter.id,
+            )
+        )
+        notes = list(
+            self.session.scalars(
+                select(ClinicalNote).where(
+                    ClinicalNote.organization_id == organization_id,
+                    ClinicalNote.encounter_id == encounter.id,
+                    ClinicalNote.is_current_version.is_(True),
+                )
+            ).all()
+        )
+        condition = self.session.scalar(
+            select(Condition).where(
+                Condition.organization_id == organization_id,
+                Condition.encounter_id == encounter.id,
+                Condition.is_deleted.is_(False),
+            )
+        )
+
+        has_vitals = vitals is not None
+        has_signed = any(n.is_signed for n in notes)
+        has_soap = any(
+            bool((n.subjective or "").strip())
+            and bool((n.objective or "").strip())
+            and bool((n.assessment or "").strip())
+            and bool((n.plan or "").strip())
+            for n in notes
+        )
+        has_condition = condition is not None
+
+        missing: list[str] = []
+        if not has_vitals:
+            missing.append("vital_signs")
+        if not has_signed:
+            missing.append("signed_clinical_note")
+        if not has_soap:
+            missing.append("complete_soap_sections")
+        if not has_condition:
+            missing.append("coded_condition")
+
+        completed_checks = sum([has_vitals, has_signed, has_soap, has_condition])
+        return {
+            "encounter_id": encounter.id,
+            "encounter_number": encounter.encounter_number,
+            "completeness_score_pct": int((completed_checks / 4) * 100),
+            "has_vitals": has_vitals,
+            "has_signed_note": has_signed,
+            "has_complete_soap_sections": has_soap,
+            "has_coded_condition": has_condition,
+            "missing_items": missing,
+        }
