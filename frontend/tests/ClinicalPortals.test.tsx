@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { AuthProvider, useAuth } from "../src/stores/authStore";
 import { PatientsPage } from "../src/pages/PatientsPage";
+import { AppointmentsPage } from "../src/pages/AppointmentsPage";
 import { ClinicalWorkspacePage } from "../src/pages/ClinicalWorkspacePage";
 import { IntelligencePage } from "../src/pages/IntelligencePage";
 
@@ -72,5 +73,17 @@ describe("CareConnect Clinical Portals", () => {
     );
     expect(screen.getByText(/Advisory Decision Support Only/i)).toBeInTheDocument();
     expect(screen.getByText(/Model Governance Registry/i)).toBeInTheDocument();
+  });
+
+  it("renders AppointmentsPage availability matrix and waitlist queue", () => {
+    render(
+      <Wrapper>
+        <WithDoctorAuth>
+          <AppointmentsPage />
+        </WithDoctorAuth>
+      </Wrapper>
+    );
+    expect(screen.getByText("Provider Availability Matrix")).toBeInTheDocument();
+    expect(screen.getByText("Priority Waitlist Queue")).toBeInTheDocument();
   });
 });
