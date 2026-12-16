@@ -9,10 +9,10 @@ CareConnect is a multi-tenant, modular healthcare software ecosystem connecting 
 ## Architecture Overview
 
 - **Frontend (`frontend/`)**: React 18+, TypeScript, Vite, Tailwind CSS, React Router, TanStack Query, React Hook Form, Zod, Recharts.
-- **Backend (`backend/`)**: Python, FastAPI, SQLAlchemy (async), Pydantic v2, Alembic migrations, Redis coordination, structured audit logging.
-- **Domain Modules (`modules/`)**: Modular clinical, operational, financial, interoperability (HL7 FHIR R4 / ABDM sandbox adapter), and workflow automation domains.
-- **Healthcare Intelligence (`ai_engine/`)**: Explainable decision-support models (no-show risk, readmission risk, demand forecasting, document intelligence, report summarization, feedback analytics, administrative chatbot, medical coding assistance).
-- **Database (`database/`)**: PostgreSQL primary schema with multi-tenant organization isolation, versioning, soft deletion, and Alembic migrations.
+- **Backend (`backend/`)**: Python, FastAPI, SQLAlchemy 2.0, Pydantic v2, Alembic migrations, Redis cache/task-queue coordination with in-memory fallback, security headers/rate-limiting middleware, and SHA-256 verifiable structured audit logging.
+- **Domain Modules (`modules/`)**: Modular clinical, operational, financial, interoperability (HL7 FHIR R4 `$everything`/`$validate` and ABDM sandbox adapter), and dry-run/approval-gated workflow automation domains.
+- **Healthcare Intelligence (`ai_engine/`)**: Explainable decision-support models (no-show risk, readmission risk & interventions, triage red-flag screening, demand forecasting, drift/anomaly detection, governance model card validation, document intelligence, report summarization, feedback analytics, and administrative chatbot).
+- **Database & Tooling (`database/`, `scripts/`)**: PostgreSQL primary schema with SQLite fallback, Alembic migrations, idempotent demo seeding (`scripts/seed_demo_data.py`), backup integrity verification (`scripts/backup_restore_verify.py`), OpenAPI export (`scripts/export_openapi.py`), and first-party LOC tracking (`scripts/count_loc.py`).
 
 ## Quick Start
 

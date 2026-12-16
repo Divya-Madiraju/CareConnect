@@ -1,6 +1,6 @@
 # CareConnect Development Roadmap
 
-CareConnect is organized into 12 incremental delivery phases, each decomposed into independently reviewable feature branches and GitHub Pull Requests.
+CareConnect is organized into 18 incremental delivery phases, each decomposed into independently reviewable feature branches and GitHub Pull Requests.
 
 ## Phase Breakdown
 
@@ -15,4 +15,10 @@ CareConnect is organized into 12 incremental delivery phases, each decomposed in
 9. **Phase 9 – Interoperability & Security**: HL7 FHIR R4 resource mapping & bundle export/import, ABDM/ABHA sandbox adapter, consent-driven exchange, tenant isolation verification, and backup/recovery tooling.
 10. **Phase 10 – Advanced Enterprise Expansion**: Remaining clinical, operational, governance, compliance, workforce, asset, waste, dietary, ambulance, and BI modules across all portals.
 11. **Phase 11 – Testing & Optimization**: Regression suites, API/security/tenant-isolation suites, E2E workflows, performance profiling, and UI accessibility audits.
-12. **Phase 12 – Final Verification**: Verified LOC breakdown, GitHub commit/PR audit, test summary, and production/local deployment guides.
+12. **Phase 12 – Initial Platform Release Audit**: Verified LOC breakdown, GitHub commit/PR audit, test summary, and production/local deployment guides.
+13. **Phase 13 – Clinical Safety, Acute Care & Revenue Diagnostics**: Pharmacy FEFO/returns/low-stock alerts, prescription safety pre-checks & pediatric checks, EHR NEWS2 & SOAP completeness, patient deduplication & consent audit, multi-provider availability & waitlist promotion, ED triage SLA & occupancy, billing ledgers, and ICU/ambulance telemetry.
+14. **Phase 14 – Interoperability, Specialty Care & Governance Expansion**: ABO/Rh compatibility, WHO surgical checklist & theatre utilization, telemedicine readiness, HL7 FHIR R4 `DiagnosticReport`/`Immunization` `$everything` + `Bundle/$validate`, ABDM care-context linking, workflow dry-run/execution summaries, oncology/dialysis, IPC/waste, fatigue/accreditation gaps, continuity DR rates, and trial/preventive matching.
+15. **Phase 15 – Clinical AI Safety, Command Center & Executive Analytics**: AI governance model card auditor, NLP red-flag triage screening, readmission intervention suggestions, batch anomaly/drift alerts, executive scorecards, finance alerts, command center NPS/alerts, and medical asset spend summaries.
+16. **Phase 16 – Frontend Clinical Portals & Accessibility Hardening**: `MetricCard`/`AdvisoryNotice` primitives, sidebar quick-filter, deduplication/consent UI, availability matrix & waitlist UI, NEWS2/safety preview UI, pharmacy inventory risk cards, RIS acknowledgment toggles, command/finance filters, AI governance audit UI, and expanded accessibility/role-guard tests.
+17. **Phase 17 – Platform Security, Resilience, Caching & Performance**: Password complexity policy & JWT diagnostics, SHA-256 audit integrity chains, tenant cache key builder & telemetry, worker exponential backoff & queue health, middleware security headers & slow-request logging, DB pool diagnostics, cross-tenant RBAC/break-glass security coverage, and OpenAPI latency contracts.
+18. **Phase 18 – End-to-End Workflows, Tooling & 100-PR Release Milestone**: E2E admission-to-billing, imaging/critical lab/Rx safety, and multi-tenant FHIR/ABDM tests; enhanced demo seeder & backup table-count verification; offline OpenAPI export & repo hygiene script; updated roadmaps and final 100-PR milestone audit.
