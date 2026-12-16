@@ -85,3 +85,7 @@ def test_governance_card_contract_validator() -> None:
     )
     issues = validate_governance_card(unsafe)
     assert len(issues) == 4
+
+    rf = ClinicalIntelligenceHelpers.screen_red_flags("Sudden chest pain and shortness of breath")
+    assert rf["red_flags_detected"] is True
+    assert rf["requires_human_triage"] is True
