@@ -89,6 +89,7 @@ def seed_demo_environment(settings: Settings | None = None) -> dict[str, str]:
             ("doctor@demo.careconnect.org", "Dr. Ananya Rao (Synthetic)", "doctor"),
             ("nurse@demo.careconnect.org", "Nurse Kavita Nair (Synthetic)", "nurse"),
             ("lab@demo.careconnect.org", "Lab Tech Rohan Das (Synthetic)", "lab_tech"),
+            ("radiologist@demo.careconnect.org", "Dr. Vikram Joshi (Radiologist)", "radiologist"),
             ("pharmacy@demo.careconnect.org", "Pharmacist Meera Iyer (Synthetic)", "pharmacist"),
             ("billing@demo.careconnect.org", "Billing Coordinator (Synthetic)", "billing_staff"),
         ]

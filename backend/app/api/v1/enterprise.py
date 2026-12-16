@@ -22,6 +22,7 @@ from backend.app.models.enterprise import (
     SurgerySchedule,
     TelemedicineSession,
 )
+from backend.app.models.radiology_ris import RadiologyReportVersion
 from backend.app.repositories.base import TenantScopedRepository
 
 router = APIRouter(prefix="/enterprise", tags=["enterprise-modules"])
@@ -220,9 +221,38 @@ def verify_imaging_report(
     db: Session = Depends(get_db),
 ) -> ImagingOrderResponse:
     order = TenantScopedRepository(ImagingOrder, db).get_by_id(order_id, principal.organization_id)
+    if order.status.lower() in {"verified", "addendum"}:
+        raise ClinicalSafetyError("Verified reports cannot be edited directly; submit an addendum instead.")
+    now = datetime.now(timezone.utc)
+    prev_status = order.status.lower()
     order.report_findings = payload.report_findings
     order.report_verified_by = principal.user_id
+    order.verified_at = now
     order.status = "verified"
+    order.transition_history = [
+        *list(order.transition_history or []),
+        {
+            "from_status": prev_status,
+            "to_status": "verified",
+            "actor_id": principal.user_id,
+            "actor_role": principal.role,
+            "at": now.isoformat(),
+            "notes": "Direct verification",
+        },
+    ]
+    db.add(
+        RadiologyReportVersion(
+            organization_id=principal.organization_id,
+            imaging_order_id=order.id,
+            version_number=1,
+            report_stage="verified",
+            clinical_indication=order.clinical_indication,
+            findings=payload.report_findings,
+            author_user_id=principal.user_id,
+            verified_by_user_id=principal.user_id,
+            verified_at=now,
+        )
+    )
     db.flush()
     return ImagingOrderResponse.model_validate(order)
 

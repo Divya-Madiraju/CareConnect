@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 
-from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, JSON, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from backend.app.db.base import (
@@ -53,11 +53,21 @@ class ImagingOrder(Base, UUIDPrimaryKeyMixin, TimestampMixin, TenantMixin, Audit
     order_number: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
     patient_id: Mapped[str] = mapped_column(ForeignKey("patients.id", ondelete="RESTRICT"), nullable=False, index=True)
     ordered_by_user_id: Mapped[str] = mapped_column(String(36), nullable=False)
-    modality: Mapped[str] = mapped_column(String(24), nullable=False)  # XRAY, CT, MRI, US
+    modality: Mapped[str] = mapped_column(String(24), nullable=False, index=True)  # XRAY, CT, MRI, US
     body_part: Mapped[str] = mapped_column(String(100), nullable=False)
     clinical_indication: Mapped[str] = mapped_column(Text, nullable=False)
-    status: Mapped[str] = mapped_column(String(32), default="ordered", nullable=False)
+    status: Mapped[str] = mapped_column(String(32), default="ordered", nullable=False, index=True)
+    assigned_radiologist_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    assigned_technician_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    scheduled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    acquired_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    preliminary_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    transition_history: Mapped[list[dict]] = mapped_column(JSON, default=list, nullable=False)
+    examination_technique: Mapped[str | None] = mapped_column(Text, nullable=True)
     report_findings: Mapped[str | None] = mapped_column(Text, nullable=True)
+    impression: Mapped[str | None] = mapped_column(Text, nullable=True)
+    recommendations: Mapped[str | None] = mapped_column(Text, nullable=True)
     report_verified_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
 
 

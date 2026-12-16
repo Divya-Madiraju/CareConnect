@@ -99,6 +99,15 @@ from backend.app.models.prescription import (
     PrescriptionHistory,
     PrescriptionItem,
 )
+from backend.app.models.radiology_ris import (
+    CriticalImagingFinding,
+    PacsInstanceMetadata,
+    PacsSeriesMetadata,
+    PacsStudyMetadata,
+    RadiologyModality,
+    RadiologyReportVersion,
+    RadiologySchedule,
+)
 from backend.app.models.research_preventive import (
     ClinicalTrialStudy,
     ImmunizationCampaignDose,
@@ -147,6 +156,7 @@ __all__ = [
     "ClinicalTrialStudy",
     "ClinicalWorkflowTask",
     "Condition",
+    "CriticalImagingFinding",
     "Department",
     "DepartmentBudget",
     "DisasterRecoveryDrill",
@@ -184,6 +194,9 @@ __all__ = [
     "NursingAssignment",
     "NursingNote",
     "Organization",
+    "PacsInstanceMetadata",
+    "PacsSeriesMetadata",
+    "PacsStudyMetadata",
     "Patient",
     "PatientConsent",
     "PatientDocument",
@@ -199,6 +212,9 @@ __all__ = [
     "PrescriptionItem",
     "PreventiveCareProgram",
     "ProcurementOrder",
+    "RadiologyModality",
+    "RadiologyReportVersion",
+    "RadiologySchedule",
     "Refund",
     "Room",
     "SafetyIncidentReport",
