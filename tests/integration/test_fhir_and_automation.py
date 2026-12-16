@@ -103,3 +103,20 @@ def test_fhir_bundle_abdm_sandbox_and_workflow_automation() -> None:
         headers=headers,
     ).json()
     assert gated[0]["status"] == "pending_approval"
+
+    dry = client.post(
+        "/api/v1/automation/dry-run",
+        json={
+            "trigger_event": "appointment.booked",
+            "recipient": "+919812345678",
+            "subject": "Dry Run",
+            "body": "Test",
+        },
+        headers=headers,
+    )
+    assert dry.status_code == 200
+    assert dry.json()[0]["phi_redacted_on_channel"] is True
+
+    exec_sum = client.get("/api/v1/automation/executions/summary", headers=headers)
+    assert exec_sum.status_code == 200
+    assert exec_sum.json()["total_executions"] >= 2

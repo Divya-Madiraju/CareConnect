@@ -165,3 +165,21 @@ def trigger_workflow(
 ) -> list[dict]:
     logs = _automation_engine.trigger(**payload.model_dump())
     return [vars(entry) for entry in logs]
+
+
+@automation_router.post("/dry-run")
+def dry_run_workflow(
+    payload: WorkflowTriggerRequest,
+    _principal: AuthenticatedPrincipal = Depends(get_current_principal),
+) -> list[dict]:
+    return _automation_engine.dry_run(
+        trigger_event=payload.trigger_event,
+        approved_by=payload.approved_by,
+    )
+
+
+@automation_router.get("/executions/summary")
+def get_automation_execution_summary(
+    _principal: AuthenticatedPrincipal = Depends(get_current_principal),
+) -> dict:
+    return _automation_engine.get_execution_summary()
