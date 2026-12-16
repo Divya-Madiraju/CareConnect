@@ -92,4 +92,28 @@ test.describe("CareConnect Live Full-Stack E2E", () => {
     await page.getByRole("link", { name: "Assets & Supply" }).click();
     await expect(page.getByRole("heading", { name: /Hospital Assets, Maintenance & Contracts/i })).toBeVisible();
   });
+
+  test("radiologist logs into RIS workbench, registers modality, and inspects worklist & PACS panel", async ({ page }) => {
+    test.skip(!ORG_ID, "Requires CARECONNECT_DEMO_ORG_ID from seeded backend");
+
+    await page.goto("/");
+    await page.getByLabel(/Organization ID/i).fill(ORG_ID);
+    await page.getByLabel(/Email Address/i).fill("radiologist@demo.careconnect.org");
+    await page.getByLabel(/Password/i).fill("DemoPass123!");
+    await page.getByRole("button", { name: /Sign in/i }).click();
+
+    await expect(page.getByText("Dr. Vikram Joshi (Radiologist)", { exact: true })).toBeVisible();
+    await page.getByRole("link", { name: "Radiology" }).click();
+    await expect(page.getByRole("heading", { name: /Radiology & Medical Imaging Workbench/i })).toBeVisible();
+    await expect(page.getByText("Critical Findings Pending")).toBeVisible();
+
+    const uniqueMod = `CT-${Date.now().toString().slice(-4)}`;
+    await page.getByLabel("Modality Code").fill(uniqueMod);
+    await page.getByLabel("Modality Name").fill("Playwright CT Suite");
+    await page.getByLabel("Location").fill("Radiology Wing A");
+    await page.getByRole("button", { name: "Register Imaging Modality" }).click();
+
+    await expect(page.getByText(new RegExp(`Registered modality ${uniqueMod}`))).toBeVisible();
+    await expect(page.getByText(`${uniqueMod} — Playwright CT Suite`)).toBeVisible();
+  });
 });

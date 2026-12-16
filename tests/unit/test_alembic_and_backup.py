@@ -50,6 +50,11 @@ def test_alembic_upgrade_head_creates_full_schema(tmp_path: Path, monkeypatch) -
             "department_budgets",
             "disaster_recovery_drills",
             "lab_qc_runs",
+            "radiology_modalities",
+            "radiology_schedules",
+            "radiology_report_versions",
+            "pacs_studies",
+            "radiology_critical_findings",
             "alembic_version",
         ):
             assert expected in tables
