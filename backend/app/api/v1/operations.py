@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import datetime
+
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
@@ -12,11 +14,13 @@ from backend.app.schemas.operations import (
     AdmissionResponse,
     AdmissionTransferRequest,
     BedCreate,
+    BedOccupancySummaryResponse,
     BedResponse,
     DischargeRequest,
     EmergencyDispositionRequest,
     EmergencyEncounterResponse,
     EmergencyIntakeCreate,
+    EmergencySlaStatusResponse,
     NursingAssignmentCreate,
     NursingNoteCreate,
     NursingNoteResponse,
@@ -65,6 +69,16 @@ def list_available_beds(
 ) -> list[BedResponse]:
     beds = OperationsService(db).list_available_beds(principal.organization_id, ward_id=ward_id)
     return [BedResponse.model_validate(b) for b in beds]
+
+
+@router.get("/beds/occupancy", response_model=BedOccupancySummaryResponse)
+def get_bed_occupancy_summary(
+    principal: AuthenticatedPrincipal = Depends(require_permissions("bed:read")),
+    db: Session = Depends(get_db),
+) -> BedOccupancySummaryResponse:
+    return BedOccupancySummaryResponse.model_validate(
+        OperationsService(db).get_bed_occupancy_summary(principal.organization_id)
+    )
 
 
 @router.post("/admissions", response_model=AdmissionResponse, status_code=status.HTTP_201_CREATED)
@@ -131,6 +145,17 @@ def emergency_queue(
 ) -> list[EmergencyEncounterResponse]:
     queue = OperationsService(db).emergency_queue(principal.organization_id)
     return [EmergencyEncounterResponse.model_validate(e) for e in queue]
+
+
+@router.get("/emergency/sla-status", response_model=EmergencySlaStatusResponse)
+def emergency_sla_status(
+    reference_time: datetime | None = Query(default=None),
+    principal: AuthenticatedPrincipal = Depends(require_permissions("emergency:triage")),
+    db: Session = Depends(get_db),
+) -> EmergencySlaStatusResponse:
+    return EmergencySlaStatusResponse.model_validate(
+        OperationsService(db).get_emergency_sla_status(principal.organization_id, reference_time=reference_time)
+    )
 
 
 @router.post("/emergency/{encounter_id}/disposition", response_model=EmergencyEncounterResponse)
