@@ -17,6 +17,7 @@ def test_required_documentation_files_exist_and_non_empty() -> None:
         "documentation/PHASE13_RIS_EXPANSION.md",
         "documentation/PHASE13_CLINICAL_SAFETY_AND_ACUTE_CARE.md",
         "documentation/PHASE14_INTEROPERABILITY_AND_SPECIALTY.md",
+        "documentation/PHASE15_AI_AND_INTELLIGENCE.md",
     ]
     for rel in required:
         p = ROOT / rel
