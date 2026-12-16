@@ -290,3 +290,43 @@ def assert_same_tenant(principal: AuthenticatedPrincipal, target_organization_id
             "Cross-tenant access is prohibited.",
             details={"requested_organization_id": target_organization_id},
         )
+
+
+def validate_password_policy(plain_password: str, *, min_length: int = 12) -> tuple[bool, list[str]]:
+    """Validate enterprise clinical password complexity and return (is_valid, violations)."""
+    violations: list[str] = []
+    if len(plain_password) < min_length:
+        violations.append(f"Password must be at least {min_length} characters long.")
+    if any(ch.isspace() for ch in plain_password):
+        violations.append("Password must not contain whitespace.")
+    if not any(ch.isupper() for ch in plain_password):
+        violations.append("Password must contain at least one uppercase letter.")
+    if not any(ch.islower() for ch in plain_password):
+        violations.append("Password must contain at least one lowercase letter.")
+    if not any(ch.isdigit() for ch in plain_password):
+        violations.append("Password must contain at least one digit.")
+    if not any(not ch.isalnum() and not ch.isspace() for ch in plain_password):
+        violations.append("Password must contain at least one special character.")
+    return len(violations) == 0, violations
+
+
+def inspect_token_metadata(
+    token: str,
+    settings: Settings,
+    *,
+    expected_type: str = "access",
+) -> dict[str, object]:
+    """Return non-sensitive token lifecycle diagnostics for session telemetry."""
+    payload = decode_jwt_token(token, settings, expected_type=expected_type)
+    now_ts = int(datetime.now(timezone.utc).timestamp())
+    exp_ts = int(payload.get("exp", 0))
+    return {
+        "subject": payload["sub"],
+        "organization_id": payload["org"],
+        "role": payload.get("role"),
+        "token_type": payload.get("type"),
+        "jti": payload.get("jti"),
+        "issued_at": payload.get("iat"),
+        "expires_at": exp_ts,
+        "remaining_seconds": max(0, exp_ts - now_ts),
+    }
