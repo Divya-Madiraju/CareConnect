@@ -80,3 +80,15 @@ class ModelDriftMonitor:
             "sample_sizes": {"baseline": len(baseline_scores), "current": len(current_scores)},
             "human_oversight": cls.governance.human_oversight_requirements,
         }
+
+    @classmethod
+    def evaluate_batch(cls, checks: list[dict[str, Any]]) -> dict[str, Any]:
+        """Evaluate PSI drift across multiple models and summarize retraining alerts."""
+        results = [cls.evaluate_drift(**c) for c in checks]
+        alerts = [r["evaluated_model_id"] for r in results if r["drift_status"] == "significant_drift_review_required"]
+        return {
+            "total_evaluated": len(results),
+            "recalibration_alert_count": len(alerts),
+            "flagged_models": alerts,
+            "results": results,
+        }

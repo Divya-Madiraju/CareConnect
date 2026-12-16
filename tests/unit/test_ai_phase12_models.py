@@ -118,3 +118,27 @@ def test_phase12_ai_api_endpoints() -> None:
     )
     assert r_rev.status_code == 200
     assert len(r_rev.json()["predictions"]) == 3
+
+    r_anom_batch = client.post(
+        "/api/v1/ai/anomalies/batch",
+        headers=hdr,
+        json=[
+            {"metric_name": "lab_tat_min", "baseline_values": [30, 32, 31, 29, 33], "observed_value": 95.0},
+            {"metric_name": "rad_tat_min", "baseline_values": [40, 42, 41, 39, 43], "observed_value": 41.0},
+        ],
+    )
+    assert r_anom_batch.status_code == 200
+    assert r_anom_batch.json()["anomaly_count"] == 1
+    assert r_anom_batch.json()["flagged_metrics"] == ["lab_tat_min"]
+
+    r_drift_batch = client.post(
+        "/api/v1/ai/drift-check/batch",
+        headers=hdr,
+        json=[
+            {"model_id": "m1", "baseline_scores": [0.1, 0.2, 0.15, 0.2], "current_scores": [0.85, 0.9, 0.92, 0.88]},
+            {"model_id": "m2", "baseline_scores": [0.1, 0.3, 0.5, 0.7, 0.9], "current_scores": [0.11, 0.31, 0.51, 0.71, 0.89]},
+        ],
+    )
+    assert r_drift_batch.status_code == 200
+    assert r_drift_batch.json()["recalibration_alert_count"] == 1
+    assert r_drift_batch.json()["flagged_models"] == ["m1"]
