@@ -66,6 +66,16 @@ def test_enterprise_clinical_modules_workflows() -> None:
     assert tel.status_code == 201
     assert tel.json()["provider_mode"] == "local_demo"
 
+    ready = client.post(
+        "/api/v1/enterprise/telemedicine/readiness-check",
+        json={"patient_id": patient["id"], "bandwidth_kbps": 1200, "consent_captured": True, "identity_verified": True},
+        headers=doc_h,
+    )
+    assert ready.status_code == 200
+    assert ready.json()["ready"] is True
+    assert len(client.get("/api/v1/enterprise/telemedicine/sessions?status=active", headers=doc_h).json()) == 1
+    assert client.post(f"/api/v1/enterprise/telemedicine/sessions/{tel.json()['id']}/complete", headers=doc_h).json()["status"] == "completed"
+
     # Blood bank issue requires compatibility verification
     unit = client.post(
         "/api/v1/enterprise/blood-bank/units",

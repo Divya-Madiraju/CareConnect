@@ -158,6 +158,74 @@ def create_telemedicine_session(
     return TelemedicineResponse.model_validate(sess)
 
 
+class TelemedicineReadinessCheck(BaseModel):
+    patient_id: str
+    camera_ready: bool = True
+    microphone_ready: bool = True
+    bandwidth_kbps: int = Field(ge=0)
+    consent_captured: bool
+    identity_verified: bool
+
+
+@router.post("/telemedicine/readiness-check")
+def check_telemedicine_readiness(
+    payload: TelemedicineReadinessCheck,
+    _principal: AuthenticatedPrincipal = Depends(require_permissions("telemedicine:conduct")),
+) -> dict:
+    blockers: list[str] = []
+    if not payload.consent_captured:
+        blockers.append("patient_consent_missing")
+    if not payload.identity_verified:
+        blockers.append("identity_unverified")
+    if not payload.camera_ready or not payload.microphone_ready:
+        blockers.append("av_hardware_incomplete")
+    if payload.bandwidth_kbps < 500:
+        blockers.append("low_bandwidth_fallback_audio_recommended")
+    return {
+        "patient_id": payload.patient_id,
+        "ready": len(blockers) == 0,
+        "recommended_mode": "video" if payload.bandwidth_kbps >= 500 else "audio_only",
+        "blockers": blockers,
+    }
+
+
+@router.get("/telemedicine/sessions", response_model=list[TelemedicineResponse])
+def list_telemedicine_sessions(
+    status_filter: str | None = Query(default=None, alias="status"),
+    principal: AuthenticatedPrincipal = Depends(require_permissions("telemedicine:conduct")),
+    db: Session = Depends(get_db),
+) -> list[TelemedicineResponse]:
+    stmt = select(TelemedicineSession).where(TelemedicineSession.organization_id == principal.organization_id)
+    if status_filter:
+        stmt = stmt.where(TelemedicineSession.status == status_filter)
+    rows = db.scalars(stmt.order_by(TelemedicineSession.created_at.desc())).all()
+    return [TelemedicineResponse.model_validate(r) for r in rows]
+
+
+@router.post("/telemedicine/sessions/{session_id}/complete", response_model=TelemedicineResponse)
+def complete_telemedicine_session(
+    session_id: str,
+    principal: AuthenticatedPrincipal = Depends(require_permissions("telemedicine:conduct")),
+    db: Session = Depends(get_db),
+) -> TelemedicineResponse:
+    sess = TenantScopedRepository(TelemedicineSession, db).get_by_id(session_id, principal.organization_id)
+    if sess.status == "completed":
+        raise ValidationConflictError("Telemedicine session is already completed.")
+    sess.status = "completed"
+    sess.ended_at = datetime.now(timezone.utc)
+    sess.updated_by = principal.user_id
+    db.flush()
+    AuditService(db).record(
+        organization_id=principal.organization_id,
+        actor_id=principal.user_id,
+        actor_role=principal.role,
+        action="TELEMEDICINE_SESSION_COMPLETED",
+        resource_type="TelemedicineSession",
+        resource_id=sess.id,
+    )
+    return TelemedicineResponse.model_validate(sess)
+
+
 @router.post("/blood-bank/units", response_model=BloodUnitResponse, status_code=status.HTTP_201_CREATED)
 def add_blood_unit(
     payload: BloodUnitCreate,
