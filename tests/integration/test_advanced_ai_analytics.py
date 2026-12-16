@@ -61,6 +61,11 @@ def test_operational_analytics_and_advanced_ai_endpoints() -> None:
     assert metrics.status_code == 200
     assert metrics.json()["organization_id"] == org["id"]
 
+    scorecard = client.get("/api/v1/analytics/executive-scorecard", headers=headers)
+    assert scorecard.status_code == 200
+    assert scorecard.json()["collection_ratio_percent"] == 0.0
+    assert "active_icu_stays" in scorecard.json()
+
     strat = client.post(
         "/api/v1/ai/risk-stratification",
         json={"age_years": 62, "chronic_conditions": 2, "ed_visits_12m": 1, "abnormal_labs_30d": 1, "missed_followups": 0},
