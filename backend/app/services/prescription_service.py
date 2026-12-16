@@ -5,7 +5,7 @@ from __future__ import annotations
 import io
 import json
 import uuid
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 from reportlab.lib.pagesizes import letter
 from reportlab.pdfgen import canvas
@@ -113,8 +113,26 @@ class PrescriptionService:
         new_generics = [item.generic_name.strip().lower() for item in payload.items]
         seen_in_order: set[str] = set()
 
+        # Patient age lookup for pediatric safety advisories
+        patient = self.patient_repo.get_by_id(patient_id, organization_id)
+        patient_age_years: int | None = None
+        if patient.date_of_birth is not None:
+            today = date.today()
+            dob = patient.date_of_birth
+            patient_age_years = today.year - dob.year - ((today.month, today.day) < (dob.month, dob.day))
+
         for item in payload.items:
             gen = item.generic_name.strip().lower()
+
+            if patient_age_years is not None and patient_age_years < 16 and gen in {"aspirin", "acetylsalicylic acid"}:
+                warnings.append(
+                    SafetyWarning(
+                        warning_type="pediatric_caution",
+                        severity="critical",
+                        medication=item.medication_name,
+                        message="Salicylates (aspirin) carry Reye syndrome risk in patients under 16 years.",
+                    )
+                )
 
             # Allergy cross-check
             for substance, severity in allergy_terms:
@@ -203,6 +221,47 @@ class PrescriptionService:
                     )
 
         return warnings
+
+    def preview_safety(
+        self,
+        organization_id: str,
+        payload: PrescriptionCreate,
+    ) -> dict:
+        """Run non-persisting prescription safety check for pre-sign-off clinical review."""
+        patient = self.patient_repo.get_by_id(payload.patient_id, organization_id)
+        warnings = self.evaluate_safety(organization_id, patient.id, payload)
+        age_years: int | None = None
+        if patient.date_of_birth is not None:
+            today = date.today()
+            dob = patient.date_of_birth
+            age_years = today.year - dob.year - ((today.month, today.day) < (dob.month, dob.day))
+        blocking = [w for w in warnings if w.severity in {"high", "critical"}]
+        return {
+            "patient_id": patient.id,
+            "patient_age_years": age_years,
+            "is_pediatric": age_years is not None and age_years < 18,
+            "blocking_count": len(blocking),
+            "requires_override": len(blocking) > 0,
+            "warnings": warnings,
+        }
+
+    def list_medication_references(self, organization_id: str) -> list[MedicationReference]:
+        return list(
+            self.session.scalars(
+                select(MedicationReference)
+                .where(MedicationReference.organization_id == organization_id)
+                .order_by(MedicationReference.generic_name)
+            ).all()
+        )
+
+    def list_drug_interactions(self, organization_id: str) -> list[DrugInteractionReference]:
+        return list(
+            self.session.scalars(
+                select(DrugInteractionReference)
+                .where(DrugInteractionReference.organization_id == organization_id)
+                .order_by(DrugInteractionReference.drug_a_generic)
+            ).all()
+        )
 
     def create_prescription(
         self,
