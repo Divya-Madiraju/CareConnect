@@ -92,16 +92,38 @@ def test_enterprise_clinical_modules_workflows() -> None:
     rad = client.post("/api/v1/enterprise/radiology/orders", json={"patient_id": patient["id"], "modality": "CT", "body_part": "Chest", "clinical_indication": "Evaluate cough"}, headers=doc_h).json()
     assert client.post(f"/api/v1/enterprise/radiology/orders/{rad['id']}/verify-report", json={"report_findings": "No acute pulmonary infiltrate."}, headers=doc_h).json()["status"] == "verified"
 
-    assert client.post(
+    surg = client.post(
         "/api/v1/enterprise/surgery/schedules",
         json={"patient_id": patient["id"], "lead_surgeon_id": doctor["id"], "theatre_room": "OT-1", "procedure_name": "Laparoscopic Cholecystectomy", "scheduled_start": "2026-12-22T09:00:00Z", "scheduled_end": "2026-12-22T11:00:00Z"},
         headers=doc_h,
-    ).status_code == 201
+    )
+    assert surg.status_code == 201
+    surg_id = surg.json()["id"]
     assert client.post(
         "/api/v1/enterprise/surgery/schedules",
         json={"patient_id": patient["id"], "lead_surgeon_id": doctor["id"], "theatre_room": "OT-1", "procedure_name": "Appendectomy", "scheduled_start": "2026-12-22T10:00:00Z", "scheduled_end": "2026-12-22T12:00:00Z"},
         headers=doc_h,
     ).status_code == 409
+
+    # WHO Surgical Checklist safety gates & OR utilization
+    assert client.post(
+        f"/api/v1/enterprise/surgery/schedules/{surg_id}/checklist",
+        json={"phase": "sign_in", "patient_identity_confirmed": True, "surgical_site_marked": False, "anesthesia_safety_checked": True},
+        headers=doc_h,
+    ).status_code == 422
+    assert client.post(
+        f"/api/v1/enterprise/surgery/schedules/{surg_id}/checklist",
+        json={"phase": "sign_in", "patient_identity_confirmed": True, "surgical_site_marked": True, "anesthesia_safety_checked": True},
+        headers=doc_h,
+    ).json()["status"] == "sign_in_verified"
+    assert client.post(
+        f"/api/v1/enterprise/surgery/schedules/{surg_id}/checklist",
+        json={"phase": "sign_out", "instrument_sponge_count_verified": True},
+        headers=doc_h,
+    ).json()["status"] == "completed"
+    util = client.get("/api/v1/enterprise/surgery/utilization", headers=doc_h).json()
+    assert util["completed_cases"] == 1
+    assert util["by_theatre_room"]["OT-1"]["scheduled_minutes"] == 120
 
     # Equipment & Quality incident
     assert client.post("/api/v1/enterprise/equipment", json={"asset_tag": "VENT-01", "name": "ICU Ventilator", "category": "Respiratory", "branch_id": br["id"]}, headers=admin_h).status_code == 201

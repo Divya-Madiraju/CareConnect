@@ -24,6 +24,7 @@ from backend.app.models.enterprise import (
 )
 from backend.app.models.radiology_ris import RadiologyReportVersion
 from backend.app.repositories.base import TenantScopedRepository
+from backend.app.services.audit_service import AuditService
 
 router = APIRouter(prefix="/enterprise", tags=["enterprise-modules"])
 
@@ -368,6 +369,79 @@ def schedule_surgery(
     db.flush()
     db.refresh(surgery)
     return SurgeryResponse.model_validate(surgery)
+
+
+class SurgicalChecklistRequest(BaseModel):
+    phase: Literal["sign_in", "time_out", "sign_out"]
+    patient_identity_confirmed: bool = False
+    surgical_site_marked: bool = False
+    anesthesia_safety_checked: bool = False
+    antibiotic_prophylaxis_confirmed: bool = False
+    instrument_sponge_count_verified: bool = False
+
+
+@router.post("/surgery/schedules/{surgery_id}/checklist", response_model=SurgeryResponse)
+def submit_surgical_checklist(
+    surgery_id: str,
+    payload: SurgicalChecklistRequest,
+    principal: AuthenticatedPrincipal = Depends(require_permissions("ehr:write")),
+    db: Session = Depends(get_db),
+) -> SurgeryResponse:
+    """Enforce WHO surgical safety checklist gates prior to incision and closure."""
+    surgery = TenantScopedRepository(SurgerySchedule, db).get_by_id(surgery_id, principal.organization_id)
+    if payload.phase == "sign_in":
+        if not (payload.patient_identity_confirmed and payload.surgical_site_marked and payload.anesthesia_safety_checked):
+            raise ClinicalSafetyError("WHO Sign-In requires identity, site marking, and anesthesia checks.")
+        surgery.status = "sign_in_verified"
+    elif payload.phase == "time_out":
+        if not (payload.patient_identity_confirmed and payload.antibiotic_prophylaxis_confirmed):
+            raise ClinicalSafetyError("WHO Time-Out requires team confirmation and antibiotic prophylaxis check.")
+        surgery.status = "in_progress"
+    else:
+        if not payload.instrument_sponge_count_verified:
+            raise ClinicalSafetyError("WHO Sign-Out requires verified instrument and sponge count before closure.")
+        surgery.status = "completed"
+
+    surgery.updated_by = principal.user_id
+    db.flush()
+    AuditService(db).record(
+        organization_id=principal.organization_id,
+        actor_id=principal.user_id,
+        actor_role=principal.role,
+        action=f"SURGERY_CHECKLIST_{payload.phase.upper()}",
+        resource_type="SurgerySchedule",
+        resource_id=surgery.id,
+        details={"phase": payload.phase, "status": surgery.status},
+    )
+    return SurgeryResponse.model_validate(surgery)
+
+
+@router.get("/surgery/utilization")
+def get_theatre_utilization(
+    principal: AuthenticatedPrincipal = Depends(require_permissions("ehr:read")),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Summarize operating theatre case load and scheduled minutes by room."""
+    cases = list(
+        db.scalars(
+            select(SurgerySchedule).where(SurgerySchedule.organization_id == principal.organization_id)
+        ).all()
+    )
+    by_room: dict[str, dict] = {}
+    for c in cases:
+        s_start = c.scheduled_start.replace(tzinfo=timezone.utc) if c.scheduled_start.tzinfo is None else c.scheduled_start
+        s_end = c.scheduled_end.replace(tzinfo=timezone.utc) if c.scheduled_end.tzinfo is None else c.scheduled_end
+        mins = max(0, int((s_end - s_start).total_seconds() // 60))
+        entry = by_room.setdefault(c.theatre_room, {"cases": 0, "completed": 0, "scheduled_minutes": 0})
+        entry["cases"] += 1
+        if c.status == "completed":
+            entry["completed"] += 1
+        entry["scheduled_minutes"] += mins
+    return {
+        "total_cases": len(cases),
+        "completed_cases": sum(1 for c in cases if c.status == "completed"),
+        "by_theatre_room": by_room,
+    }
 
 
 @router.post("/equipment", status_code=status.HTTP_201_CREATED)
