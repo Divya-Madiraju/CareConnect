@@ -2,7 +2,19 @@ import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiRequest, ApiClientError } from "../services/apiClient";
 import { useAuth } from "../stores/authStore";
-import { EmptyState, SectionCard, StatusBadge } from "../components/ui/Primitives";
+import { AdvisoryNotice, EmptyState, SectionCard, StatusBadge } from "../components/ui/Primitives";
+
+interface News2Score {
+  total_score: number;
+  risk_band: "low" | "low_medium" | "medium" | "high";
+  advisory_note: string;
+}
+
+interface SafetyPreviewResult {
+  is_pediatric: boolean;
+  blocking_count: number;
+  warnings: Array<{ warning_type: string; severity: string; message: string }>;
+}
 
 interface LongitudinalRecord {
   patient_id: string;
@@ -20,11 +32,40 @@ export function ClinicalWorkspacePage() {
   const [genericName, setGenericName] = useState("");
   const [dosageDisplay, setDosageDisplay] = useState("500mg");
   const [rxStatus, setRxStatus] = useState<string | null>(null);
+  const [previewWarnings, setPreviewWarnings] = useState<SafetyPreviewResult | null>(null);
 
   const recordQuery = useQuery({
     queryKey: ["ehr-record", patientId],
     queryFn: () => apiRequest<LongitudinalRecord>(`/ehr/patients/${patientId}/record`, { token: accessToken }),
     enabled: Boolean(accessToken && patientId.length > 8),
+  });
+
+  const news2Query = useQuery({
+    queryKey: ["ehr-news2", patientId],
+    queryFn: () => apiRequest<News2Score>(`/ehr/patients/${patientId}/news2`, { token: accessToken }),
+    enabled: Boolean(accessToken && patientId.length > 8),
+  });
+
+  const safetyPreviewMutation = useMutation({
+    mutationFn: () =>
+      apiRequest<SafetyPreviewResult>("/prescriptions/safety-preview", {
+        method: "POST",
+        token: accessToken,
+        body: JSON.stringify({
+          patient_id: patientId,
+          items: [
+            {
+              medication_name: medName,
+              generic_name: genericName,
+              dosage_display: dosageDisplay,
+              frequency: "BID",
+              duration_days: 5,
+              quantity: 10,
+            },
+          ],
+        }),
+      }),
+    onSuccess: (res) => setPreviewWarnings(res),
   });
 
   const prescribeMutation = useMutation({
@@ -78,7 +119,24 @@ export function ClinicalWorkspacePage() {
         />
       ) : (
         <div className="grid gap-6 lg:grid-cols-2">
-          <SectionCard title="Longitudinal EHR Summary">
+          <SectionCard
+            title="Longitudinal EHR Summary"
+            action={
+              news2Query.data && (
+                <StatusBadge
+                  variant={
+                    news2Query.data.risk_band === "high"
+                      ? "danger"
+                      : news2Query.data.risk_band === "medium"
+                        ? "warning"
+                        : "success"
+                  }
+                >
+                  NEWS2: {news2Query.data.total_score} ({news2Query.data.risk_band})
+                </StatusBadge>
+              )
+            }
+          >
             {recordQuery.isLoading ? (
               <p className="text-xs text-slate-500">Loading patient clinical chart...</p>
             ) : recordQuery.data ? (
@@ -160,14 +218,34 @@ export function ClinicalWorkspacePage() {
                   />
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => prescribeMutation.mutate()}
-                disabled={!medName || !genericName || prescribeMutation.isPending}
-                className="w-full rounded-md bg-sky-700 px-4 py-2 text-sm font-medium text-white hover:bg-sky-800 disabled:opacity-60"
-              >
-                Run Safety Checks & Issue Prescription
-              </button>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => safetyPreviewMutation.mutate()}
+                  disabled={!medName || !genericName || safetyPreviewMutation.isPending}
+                  className="flex-1 rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+                >
+                  Preview Safety
+                </button>
+                <button
+                  type="button"
+                  onClick={() => prescribeMutation.mutate()}
+                  disabled={!medName || !genericName || prescribeMutation.isPending}
+                  className="flex-1 rounded-md bg-sky-700 px-3 py-2 text-sm font-medium text-white hover:bg-sky-800 disabled:opacity-60"
+                >
+                  Run Safety Checks & Issue Prescription
+                </button>
+              </div>
+              {previewWarnings && (
+                <AdvisoryNotice
+                  title={`Safety Preview: ${previewWarnings.warnings.length} alert(s)${previewWarnings.is_pediatric ? " · Pediatric patient" : ""}`}
+                  message={
+                    previewWarnings.warnings.length === 0
+                      ? "No allergy, duplicate, or interaction warnings detected."
+                      : previewWarnings.warnings.map((w) => w.message).join(" | ")
+                  }
+                />
+              )}
             </div>
           </SectionCard>
         </div>
