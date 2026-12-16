@@ -13,13 +13,16 @@ from fastapi.testclient import TestClient
 
 from backend.app.core.config import Settings
 from backend.app.core.exceptions import (
+    AuthenticationError,
+    AuthorizationError,
     ClinicalSafetyError,
     ResourceNotFoundError,
     TenantIsolationError,
+    ValidationConflictError,
     register_exception_handlers,
 )
 from backend.app.core.logging import StructuredJsonFormatter, request_id_ctx, tenant_id_ctx
-from backend.app.core.pagination import PageParams, paginate_sequence
+from backend.app.core.pagination import PageParams, build_page_meta, paginate_sequence
 from backend.app.core.security import (
     AuthenticatedPrincipal,
     assert_same_tenant,
@@ -145,18 +148,64 @@ def test_password_policy_and_token_diagnostics() -> None:
 
 def test_middleware_security_headers_and_slow_request_threshold(caplog: pytest.LogCaptureFixture) -> None:
     app = FastAPI()
-    middleware = RequestContextMiddleware(app, rate_limiter=InMemoryRateLimiter(max_requests=10, window_seconds=60), slow_request_ms=0.0)
+    middleware = RequestContextMiddleware(
+        app, rate_limiter=InMemoryRateLimiter(max_requests=10, window_seconds=60), slow_request_ms=0.0
+    )
 
     @app.get("/api/v1/ping")
     def ping_route() -> dict[str, bool]:
         return {"pong": True}
 
     client = TestClient(middleware)
-    with caplog.at_level(logging.WARNING):
-        res = client.get("/api/v1/ping", headers={"X-Request-ID": "req-slow-check"})
+    mw_logger = logging.getLogger("careconnect.middleware")
+    mw_logger.addHandler(caplog.handler)
+    try:
+        with caplog.at_level(logging.WARNING, logger="careconnect.middleware"):
+            res = client.get("/api/v1/ping", headers={"X-Request-ID": "req-slow-check"})
+    finally:
+        mw_logger.removeHandler(caplog.handler)
+
     assert res.status_code == 200
     assert res.headers["Permissions-Policy"] == "geolocation=(), payment=(), usb=()"
     assert res.headers["X-Permitted-Cross-Domain-Policies"] == "none"
     assert res.headers["X-Request-ID"] == "req-slow-check"
     assert middleware.slow_requests_logged == 1
     assert any("Slow HTTP request detected" in rec.message for rec in caplog.records)
+
+
+def test_pagination_boundaries_and_domain_exception_handlers() -> None:
+    empty_page = paginate_sequence([], PageParams(page=1, page_size=10))
+    assert empty_page.items == []
+    assert empty_page.meta.total_items == 0
+    assert empty_page.meta.total_pages == 1
+    assert empty_page.meta.has_next is False
+    assert empty_page.meta.has_previous is False
+
+    params = PageParams(page=3, page_size=25)
+    assert params.offset == 50
+    meta = build_page_meta(page=3, page_size=25, total_items=60)
+    assert meta.total_pages == 3
+    assert meta.has_next is False
+    assert meta.has_previous is True
+
+    app = FastAPI()
+    register_exception_handlers(app)
+
+    @app.get("/auth-fail")
+    def auth_fail() -> None:
+        raise AuthenticationError("Token expired")
+
+    @app.get("/rbac-fail")
+    def rbac_fail() -> None:
+        raise AuthorizationError("Insufficient privileges")
+
+    @app.get("/conflict-fail")
+    def conflict_fail() -> None:
+        raise ValidationConflictError("Duplicate MRN")
+
+    client = TestClient(app)
+    assert client.get("/auth-fail").status_code == 401
+    assert client.get("/rbac-fail").status_code == 403
+    conflict_res = client.get("/conflict-fail")
+    assert conflict_res.status_code == 409
+    assert conflict_res.json()["error"]["message"] == "Duplicate MRN"
