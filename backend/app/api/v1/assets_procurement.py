@@ -206,3 +206,11 @@ def list_expiring_contracts(
 ) -> list[ContractResponse]:
     contracts = SupplyAssetsService(db).list_expiring_contracts(principal.organization_id, within_days=within_days)
     return [ContractResponse.model_validate(c) for c in contracts]
+
+
+@router.get("/summary")
+def get_assets_and_supply_summary(
+    principal: AuthenticatedPrincipal = Depends(require_permissions("org:read")),
+    db: Session = Depends(get_db),
+) -> dict:
+    return SupplyAssetsService(db).get_supply_and_asset_summary(principal.organization_id)

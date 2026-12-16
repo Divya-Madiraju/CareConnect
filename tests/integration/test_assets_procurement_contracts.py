@@ -128,3 +128,8 @@ def test_assets_maintenance_vendors_procurement_and_contracts_workflows() -> Non
     expiring = client.get("/api/v1/assets-procurement/contracts/expiring?within_days=30", headers=admin_h)
     assert expiring.status_code == 200
     assert len(expiring.json()) == 1
+
+    asum = client.get("/api/v1/assets-procurement/summary", headers=admin_h)
+    assert asum.status_code == 200
+    assert asum.json()["out_of_service_assets"] == 1
+    assert asum.json()["approved_or_received_spend"] == 42000.0

@@ -227,3 +227,33 @@ class SupplyAssetsService:
                 .order_by(HospitalContract.end_date.asc())
             ).all()
         )
+
+    def get_supply_and_asset_summary(self, organization_id: str) -> dict:
+        assets = self.list_assets(organization_id)
+        work_orders = list(
+            self.session.scalars(
+                select(MaintenanceWorkOrder).where(MaintenanceWorkOrder.organization_id == organization_id)
+            ).all()
+        )
+        pos = list(
+            self.session.scalars(
+                select(ProcurementOrder).where(ProcurementOrder.organization_id == organization_id)
+            ).all()
+        )
+        completed_wos = [w for w in work_orders if w.status == "completed"]
+        passed_cal = sum(1 for w in completed_wos if w.calibration_passed is True)
+        return {
+            "total_assets": len(assets),
+            "operational_assets": sum(1 for a in assets if a.condition_status == "operational"),
+            "out_of_service_assets": sum(1 for a in assets if a.condition_status == "out_of_service"),
+            "total_work_orders": len(work_orders),
+            "calibration_pass_rate_pct": (
+                round((passed_cal / len(completed_wos)) * 100.0, 2) if completed_wos else 0.0
+            ),
+            "total_downtime_hours": round(sum(float(w.downtime_hours) for w in completed_wos), 2),
+            "total_procurement_orders": len(pos),
+            "approved_or_received_spend": round(
+                sum(float(p.total_amount) for p in pos if p.approval_status in {"approved", "received"}),
+                2,
+            ),
+        }
