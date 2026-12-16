@@ -187,3 +187,12 @@ def test_clinical_trial_consent_guard_preventive_programs_and_immunization_recal
     assert audits.status_code == 200
     actions = {ev["action"] for ev in audits.json()}
     assert {"CLINICAL_TRIAL_REGISTERED", "TRIAL_PATIENT_ENROLLED", "IMMUNIZATION_DOSE_RECORDED"}.issubset(actions)
+
+    prog = client.get(f"/api/v1/programs/trials/{study_id}/progress", headers=doc_hdr)
+    assert prog.status_code == 200
+    assert prog.json()["current_enrollment"] == 1
+    assert prog.json()["by_arm"]["cohort_a"] == 1
+
+    elig = client.get(f"/api/v1/programs/preventive/eligible/{patient_id}", headers=doc_hdr)
+    assert elig.status_code == 200
+    assert len(elig.json()) == 1
