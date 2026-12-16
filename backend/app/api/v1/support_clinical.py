@@ -210,3 +210,55 @@ def dispose_waste_batch(
     batch.disposed_at = datetime.now(timezone.utc)
     db.flush()
     return WasteBatchResponse.model_validate(batch)
+
+
+@router.get("/infection/summary")
+def get_infection_surveillance_summary(
+    principal: AuthenticatedPrincipal = Depends(require_permissions("ehr:read")),
+    db: Session = Depends(get_db),
+) -> dict:
+    cases = list(
+        db.scalars(
+            select(InfectionSurveillanceCase).where(
+                InfectionSurveillanceCase.organization_id == principal.organization_id
+            )
+        ).all()
+    )
+    audits = list(
+        db.scalars(
+            select(HandHygieneAudit).where(HandHygieneAudit.organization_id == principal.organization_id)
+        ).all()
+    )
+    by_cat: dict[str, int] = {}
+    for c in cases:
+        by_cat[c.infection_category] = by_cat.get(c.infection_category, 0) + 1
+    avg_hh = round(sum(float(a.compliance_percent) for a in audits) / len(audits), 2) if audits else None
+    return {
+        "total_cases": len(cases),
+        "hospital_acquired_count": sum(1 for c in cases if c.is_hospital_acquired),
+        "by_category": by_cat,
+        "hand_hygiene_audit_count": len(audits),
+        "average_hand_hygiene_compliance_pct": avg_hh,
+    }
+
+
+@router.get("/waste/summary")
+def get_biomedical_waste_summary(
+    principal: AuthenticatedPrincipal = Depends(require_permissions("bed:read")),
+    db: Session = Depends(get_db),
+) -> dict:
+    batches = list(
+        db.scalars(
+            select(BioMedicalWasteBatch).where(BioMedicalWasteBatch.organization_id == principal.organization_id)
+        ).all()
+    )
+    by_category_kg: dict[str, float] = {}
+    for b in batches:
+        by_category_kg[b.waste_category] = round(by_category_kg.get(b.waste_category, 0.0) + float(b.weight_kg), 2)
+    return {
+        "total_batches": len(batches),
+        "disposed_batches": sum(1 for b in batches if b.status == "treated_disposed"),
+        "pending_batches": sum(1 for b in batches if b.status != "treated_disposed"),
+        "total_weight_kg": round(sum(float(b.weight_kg) for b in batches), 2),
+        "weight_by_category_kg": by_category_kg,
+    }

@@ -86,3 +86,13 @@ def test_infection_control_nutrition_allergy_guard_and_waste() -> None:
     ).json()
     disposed = client.post(f"/api/v1/support-clinical/waste/batches/{waste['id']}/dispose", headers=nurse_h).json()
     assert disposed["status"] == "treated_disposed"
+
+    ipc_sum = client.get("/api/v1/support-clinical/infection/summary", headers=doc_h)
+    assert ipc_sum.status_code == 200
+    assert ipc_sum.json()["total_cases"] == 1
+    assert ipc_sum.json()["average_hand_hygiene_compliance_pct"] == 95.0
+
+    waste_sum = client.get("/api/v1/support-clinical/waste/summary", headers=nurse_h)
+    assert waste_sum.status_code == 200
+    assert waste_sum.json()["disposed_batches"] == 1
+    assert waste_sum.json()["total_weight_kg"] == 14.5
