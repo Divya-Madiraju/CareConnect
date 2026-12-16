@@ -22,6 +22,15 @@ def test_cache_service_handles_unreachable_redis_gracefully() -> None:
     assert removed == 2
     assert cache.get_json("org-1", "patient:p1") is None
 
+    scoped = CacheService.build_scoped_key("org-1", "labs", "panel a:1")
+    assert scoped == "careconnect:org-1:labs:panel_a_1"
+    telemetry = cache.telemetry_summary()
+    assert telemetry["backend_mode"] == "memory_fallback"
+    assert telemetry["writes"] == 2
+    assert telemetry["hits"] == 1
+    assert telemetry["misses"] == 2
+    assert telemetry["hit_ratio"] == round(1 / 3, 4)
+
 
 def test_task_queue_enqueue_retry_and_dead_letter() -> None:
     queue = TaskQueueService("redis://127.0.0.1:6399/0", socket_timeout=0.1)

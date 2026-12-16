@@ -47,3 +47,13 @@ def readiness(request: Request):
     }
     code = status.HTTP_200_OK if db_ok else status.HTTP_503_SERVICE_UNAVAILABLE
     return JSONResponse(status_code=code, content=payload)
+
+
+@router.get("/telemetry", summary="Cache and runtime subsystem telemetry")
+def runtime_telemetry(request: Request) -> dict[str, object]:
+    settings = _get_settings(request)
+    cache = getattr(request.app.state, "cache", None) or CacheService(settings.redis_url, socket_timeout=0.3)
+    return {
+        "environment": settings.app_env,
+        "cache": cache.telemetry_summary(),
+    }
