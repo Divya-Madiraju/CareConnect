@@ -246,3 +246,35 @@ class ResearchPreventiveService:
                 .order_by(ImmunizationCampaignDose.next_due_date.asc())
             ).all()
         )
+
+    def get_trial_progress(self, organization_id: str, study_id: str) -> dict:
+        study = self.study_repo.get_by_id(study_id, organization_id)
+        enrollments = list(
+            self.session.scalars(
+                select(TrialEnrollment).where(
+                    TrialEnrollment.organization_id == organization_id,
+                    TrialEnrollment.study_id == study.id,
+                )
+            ).all()
+        )
+        by_arm: dict[str, int] = {}
+        for e in enrollments:
+            by_arm[e.arm_assignment] = by_arm.get(e.arm_assignment, 0) + 1
+        pct = round((len(enrollments) / study.target_enrollment) * 100.0, 2) if study.target_enrollment else 0.0
+        return {
+            "study_id": study.id,
+            "study_code": study.study_code,
+            "status": study.status,
+            "target_enrollment": study.target_enrollment,
+            "current_enrollment": len(enrollments),
+            "enrollment_progress_pct": pct,
+            "by_arm": by_arm,
+        }
+
+    def list_eligible_preventive_programs(self, organization_id: str, patient_id: str) -> list[PreventiveCareProgram]:
+        patient = self.patient_repo.get_by_id(patient_id, organization_id)
+        today = date.today()
+        dob = patient.date_of_birth
+        age = today.year - dob.year - ((today.month, today.day) < (dob.month, dob.day))
+        programs = self.list_preventive_programs(organization_id)
+        return [p for p in programs if p.is_active and p.target_age_min <= age <= p.target_age_max]

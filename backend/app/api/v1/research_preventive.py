@@ -186,3 +186,22 @@ def list_due_immunization_recalls(
         as_of=as_of,
     )
     return [ImmunizationDoseResponse.model_validate(r) for r in recalls]
+
+
+@router.get("/trials/{study_id}/progress")
+def get_clinical_trial_progress(
+    study_id: str,
+    principal: AuthenticatedPrincipal = Depends(require_permissions("patient:read")),
+    db: Session = Depends(get_db),
+) -> dict:
+    return ResearchPreventiveService(db).get_trial_progress(principal.organization_id, study_id)
+
+
+@router.get("/preventive/eligible/{patient_id}", response_model=list[PreventiveProgramResponse])
+def get_eligible_preventive_programs(
+    patient_id: str,
+    principal: AuthenticatedPrincipal = Depends(require_permissions("patient:read")),
+    db: Session = Depends(get_db),
+) -> list[PreventiveProgramResponse]:
+    programs = ResearchPreventiveService(db).list_eligible_preventive_programs(principal.organization_id, patient_id)
+    return [PreventiveProgramResponse.model_validate(p) for p in programs]
