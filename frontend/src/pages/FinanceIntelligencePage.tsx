@@ -60,6 +60,15 @@ export function FinanceIntelligencePage() {
     enabled: Boolean(accessToken),
   });
 
+  const alertsQuery = useQuery({
+    queryKey: ["finance-intel-alerts"],
+    queryFn: () =>
+      apiRequest<{ over_threshold_count: number; total_budgets: number }>("/finance-intel/alerts", {
+        token: accessToken,
+      }),
+    enabled: Boolean(accessToken),
+  });
+
   const handleExportCsv = async () => {
     try {
       const res = await fetch("/api/v1/finance-intel/export/csv", {
@@ -151,7 +160,15 @@ export function FinanceIntelligencePage() {
           )}
         </SectionCard>
 
-        <SectionCard title="Department Budget Utilization" subtitle="Tracks actual spend against fiscal allocation thresholds">
+        <SectionCard
+          title="Department Budget Utilization"
+          subtitle="Tracks actual spend against fiscal allocation thresholds"
+          action={
+            <StatusBadge variant={(alertsQuery.data?.over_threshold_count ?? 0) > 0 ? "danger" : "success"}>
+              {alertsQuery.data?.over_threshold_count ?? 0} Over Threshold
+            </StatusBadge>
+          }
+        >
           {budgetQuery.data && budgetQuery.data.length > 0 ? (
             <div className="space-y-2.5">
               {budgetQuery.data.map((b) => (

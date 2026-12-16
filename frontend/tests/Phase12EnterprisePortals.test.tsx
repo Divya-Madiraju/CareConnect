@@ -75,8 +75,10 @@ describe("Phase 12 Enterprise Portals", () => {
     );
     expect(screen.getByRole("heading", { name: /Hospital Command Center & Clinical Workflows/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Run Overdue SLA Escalation" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Filter workflow task status")).toBeInTheDocument();
     expect(screen.getByLabelText(/Overall Care Rating/i)).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: /Hospital Financial Intelligence & Revenue Cycle/i })).toBeInTheDocument();
+    expect(screen.getByText(/0 Over Threshold/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Export Financial Ledger (CSV)" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: /Hospital Assets, Maintenance & Contracts/i })).toBeInTheDocument();
     expect(screen.getByLabelText("Asset Tag")).toBeInTheDocument();

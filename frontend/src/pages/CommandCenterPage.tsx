@@ -36,11 +36,21 @@ export function CommandCenterPage() {
   const [overallScore, setOverallScore] = useState("5");
   const [npsScore, setNpsScore] = useState("9");
   const [comments, setComments] = useState("");
+  const [taskStatusFilter, setTaskStatusFilter] = useState("all");
   const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
 
   const summaryQuery = useQuery({
     queryKey: ["command-center-summary"],
     queryFn: () => apiRequest<CommandSummary>("/command-center/summary", { token: accessToken }),
+    enabled: Boolean(accessToken),
+  });
+
+  const experienceQuery = useQuery({
+    queryKey: ["command-center-experience"],
+    queryFn: () =>
+      apiRequest<{ net_promoter_score: number; survey_count: number }>("/command-center/experience-metrics", {
+        token: accessToken,
+      }),
     enabled: Boolean(accessToken),
   });
 
@@ -157,6 +167,7 @@ export function CommandCenterPage() {
           <div className="mt-1 text-2xl font-semibold text-slate-900">{summary?.escalated_workflow_tasks ?? 0}</div>
           <div className="mt-0.5 text-xs text-slate-500">
             Avg Score: {summary?.avg_satisfaction_score != null ? `${summary.avg_satisfaction_score} / 5` : "No ratings yet"}
+            {experienceQuery.data ? ` · NPS ${experienceQuery.data.net_promoter_score}` : ""}
           </div>
         </div>
       </div>
@@ -166,6 +177,19 @@ export function CommandCenterPage() {
           <SectionCard
             title="Clinical Workflow Task Queue"
             subtitle="AI-assisted drafts require authorized clinician sign-off prior to completion"
+            action={
+              <select
+                aria-label="Filter workflow task status"
+                value={taskStatusFilter}
+                onChange={(e) => setTaskStatusFilter(e.target.value)}
+                className="rounded border border-slate-300 px-2 py-1 text-xs"
+              >
+                <option value="all">All Statuses</option>
+                <option value="pending">Pending</option>
+                <option value="escalated">Escalated</option>
+                <option value="completed">Completed</option>
+              </select>
+            }
           >
             {tasksQuery.data && tasksQuery.data.length > 0 ? (
               <div className="overflow-x-auto">
@@ -180,7 +204,9 @@ export function CommandCenterPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {tasksQuery.data.map((t) => (
+                    {tasksQuery.data
+                      .filter((t) => taskStatusFilter === "all" || t.status === taskStatusFilter)
+                      .map((t) => (
                       <tr key={t.id}>
                         <td className="py-2 pr-3">
                           <div className="font-medium text-slate-800">{t.title}</div>
