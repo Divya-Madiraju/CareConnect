@@ -10,7 +10,8 @@ from sqlalchemy.orm import Session
 from backend.app.core.exceptions import ValidationConflictError
 from backend.app.core.security import AuthenticatedPrincipal, get_current_principal, require_permissions
 from backend.app.db.session import get_db
-from backend.app.models.ehr import Condition, Encounter, VitalSign
+from backend.app.models.ehr import Condition, Encounter, Immunization, VitalSign
+from backend.app.models.lab_pharmacy import LabOrder, LabResult
 from backend.app.models.patient import Patient
 from backend.app.models.prescription import Prescription
 from backend.app.repositories.base import TenantScopedRepository
@@ -20,9 +21,12 @@ from modules.healthcare_interoperability.fhir_r4 import (
     build_fhir_bundle,
     map_condition_to_fhir,
     map_encounter_to_fhir,
+    map_immunization_to_fhir,
+    map_lab_result_to_fhir_diagnostic_report,
     map_patient_to_fhir,
     map_prescription_to_fhir,
     map_vital_to_fhir_observations,
+    validate_fhir_bundle_payload,
     validate_fhir_patient_payload,
 )
 
@@ -75,7 +79,34 @@ def export_patient_fhir_bundle(
     ).all()
     resources.extend(map_prescription_to_fhir(rx) for rx in prescriptions)
 
+    immunizations = db.scalars(
+        select(Immunization).where(Immunization.organization_id == principal.organization_id, Immunization.patient_id == patient.id)
+    ).all()
+    resources.extend(map_immunization_to_fhir(imm) for imm in immunizations)
+
+    released_labs = db.scalars(
+        select(LabResult)
+        .join(LabOrder, LabResult.lab_order_id == LabOrder.id)
+        .where(
+            LabResult.organization_id == principal.organization_id,
+            LabOrder.patient_id == patient.id,
+            LabResult.result_status == "released",
+        )
+    ).all()
+    resources.extend(map_lab_result_to_fhir_diagnostic_report(res, patient.id) for res in released_labs)
+
     return build_fhir_bundle(resources)
+
+
+@fhir_router.post("/Bundle/$validate", status_code=status.HTTP_200_OK)
+def validate_fhir_bundle(
+    bundle: dict,
+    _principal: AuthenticatedPrincipal = Depends(get_current_principal),
+) -> dict:
+    errors = validate_fhir_bundle_payload(bundle)
+    if errors:
+        raise ValidationConflictError("FHIR Bundle validation failed.", details={"errors": errors})
+    return {"valid": True, "resourceType": "Bundle", "entry_count": len(bundle.get("entry", []))}
 
 
 @fhir_router.post("/Patient/$validate", status_code=status.HTTP_200_OK)

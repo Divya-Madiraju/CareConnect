@@ -53,6 +53,11 @@ def test_fhir_bundle_abdm_sandbox_and_workflow_automation() -> None:
     assert "Patient" in types
     assert "Condition" in types
 
+    val_bundle = client.post("/api/v1/fhir/Bundle/$validate", json=bjson, headers=headers)
+    assert val_bundle.status_code == 200
+    assert val_bundle.json()["valid"] is True
+    assert client.post("/api/v1/fhir/Bundle/$validate", json={"resourceType": "Invalid"}, headers=headers).status_code == 409
+
     abdm = client.post(
         "/api/v1/fhir/abdm/sandbox/consent-preview",
         json={"abha_id": "12-3456-7890-1234", "purpose": "Care Continuity"},

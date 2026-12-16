@@ -7,7 +7,7 @@ from typing import Any
 
 from backend.app.models.appointment import Appointment, DoctorProfile
 from backend.app.models.audit import AuditEvent
-from backend.app.models.ehr import Condition, Encounter, VitalSign
+from backend.app.models.ehr import Condition, Encounter, Immunization, VitalSign
 from backend.app.models.lab_pharmacy import LabResult
 from backend.app.models.organization import Organization
 from backend.app.models.patient import Patient, PatientDocument
@@ -147,6 +147,21 @@ def map_lab_result_to_fhir_diagnostic_report(result: LabResult, patient_id: str)
     }
 
 
+def map_immunization_to_fhir(imm: Immunization) -> dict[str, Any]:
+    return {
+        "resourceType": "Immunization",
+        "id": imm.id,
+        "status": "completed",
+        "vaccineCode": {
+            "coding": [{"code": imm.vaccine_code}] if imm.vaccine_code else [],
+            "text": imm.vaccine_name,
+        },
+        "patient": {"reference": f"Patient/{imm.patient_id}"},
+        "occurrenceDateTime": imm.administered_on.isoformat(),
+        "lotNumber": imm.lot_number,
+    }
+
+
 def map_document_to_fhir(doc: PatientDocument) -> dict[str, Any]:
     return {
         "resourceType": "DocumentReference",
@@ -187,6 +202,23 @@ def validate_fhir_patient_payload(resource: dict[str, Any]) -> list[str]:
         errors.append("Patient.name is required.")
     if not resource.get("birthDate"):
         errors.append("Patient.birthDate is required.")
+    return errors
+
+
+def validate_fhir_bundle_payload(bundle: dict[str, Any]) -> list[str]:
+    errors: list[str] = []
+    if bundle.get("resourceType") != "Bundle":
+        errors.append("resourceType must be 'Bundle'.")
+    if bundle.get("type") not in {"collection", "document", "transaction", "batch", "searchset"}:
+        errors.append("Bundle.type must be a valid FHIR R4 bundle type.")
+    entries = bundle.get("entry")
+    if not isinstance(entries, list):
+        errors.append("Bundle.entry must be a list.")
+    else:
+        for idx, entry in enumerate(entries):
+            res = entry.get("resource") if isinstance(entry, dict) else None
+            if not isinstance(res, dict) or not res.get("resourceType"):
+                errors.append(f"Bundle.entry[{idx}].resource.resourceType is required.")
     return errors
 
 
