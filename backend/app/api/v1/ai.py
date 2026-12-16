@@ -280,12 +280,35 @@ def detect_operational_anomaly(
     return OperationalAnomalyDetector.detect(**payload.model_dump())
 
 
+@router.post("/anomalies/batch")
+def detect_operational_anomalies_batch(
+    payload: list[OperationalAnomalyRequest],
+    _principal: AuthenticatedPrincipal = Depends(get_current_principal),
+) -> dict:
+    results = [OperationalAnomalyDetector.detect(**item.model_dump()) for item in payload]
+    flagged = [r["metric_name"] for r in results if r["is_anomaly"]]
+    return {
+        "total_metrics": len(results),
+        "anomaly_count": len(flagged),
+        "flagged_metrics": flagged,
+        "results": results,
+    }
+
+
 @router.post("/drift-check")
 def check_model_drift(
     payload: DriftCheckRequest,
     _principal: AuthenticatedPrincipal = Depends(get_current_principal),
 ) -> dict:
     return ModelDriftMonitor.evaluate_drift(**payload.model_dump())
+
+
+@router.post("/drift-check/batch")
+def check_model_drift_batch(
+    payload: list[DriftCheckRequest],
+    _principal: AuthenticatedPrincipal = Depends(get_current_principal),
+) -> dict:
+    return ModelDriftMonitor.evaluate_batch([item.model_dump() for item in payload])
 
 
 @router.post("/resource-optimization")
