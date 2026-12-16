@@ -50,6 +50,8 @@ def test_task_queue_enqueue_retry_and_dead_letter() -> None:
 
     first = queue.process_next()
     assert first is not None and first["status"] == "requeued"
+    assert first["job"]["next_retry_delay_seconds"] == 2.0
+    assert TaskQueueService.compute_retry_backoff_seconds(10, base_seconds=2.0, max_seconds=30.0) == 30.0
 
     second = queue.process_next()
     assert second is not None and second["status"] == "completed"
@@ -60,3 +62,12 @@ def test_task_queue_enqueue_retry_and_dead_letter() -> None:
     dlq = queue.process_next()
     assert dlq is not None and dlq["status"] == "dead_letter"
     assert queue.dead_letter_count() == 1
+
+    queue.enqueue(job_type="reminder.send", organization_id="org-1", payload={"target": "pat-2"})
+    assert queue.pending_count() == 1
+    drained = queue.drain_pending(max_jobs=10)
+    assert len(drained) == 1 and drained[0]["status"] == "completed"
+    health = queue.queue_health()
+    assert health["pending_count"] == 0
+    assert health["dead_letter_count"] == 1
+    assert "reminder.send" in health["registered_handlers"]

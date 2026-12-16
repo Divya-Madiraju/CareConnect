@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse
 from backend.app.core.cache import CacheService
 from backend.app.core.config import Settings, get_settings
 from backend.app.db.session import DatabaseManager, get_db_manager
+from backend.app.workers.task_queue import TaskQueueService
 
 router = APIRouter(prefix="/health", tags=["health"])
 
@@ -53,7 +54,11 @@ def readiness(request: Request):
 def runtime_telemetry(request: Request) -> dict[str, object]:
     settings = _get_settings(request)
     cache = getattr(request.app.state, "cache", None) or CacheService(settings.redis_url, socket_timeout=0.3)
+    task_queue = getattr(request.app.state, "task_queue", None) or TaskQueueService(
+        settings.redis_url, socket_timeout=0.3
+    )
     return {
         "environment": settings.app_env,
         "cache": cache.telemetry_summary(),
+        "task_queue": task_queue.queue_health(),
     }
