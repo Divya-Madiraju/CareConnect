@@ -95,3 +95,12 @@ def test_specialty_clinical_modules_workflows() -> None:
     ).json()
     assert mh["depression_severity"] == "moderately_severe"
     assert mh["confidentiality_restricted"] is True
+
+    dial_sum = client.get(f"/api/v1/specialty/dialysis/patients/{patient['id']}/summary", headers=headers)
+    assert dial_sum.status_code == 200
+    assert dial_sum.json()["adequacy_rate_pct"] == 100.0
+
+    onc_sum = client.get(f"/api/v1/specialty/oncology/cases/{onc['id']}/summary", headers=headers)
+    assert onc_sum.status_code == 200
+    assert onc_sum.json()["cycles_administered"] == 1
+    assert onc_sum.json()["total_administered_dose_mg"] == 100.0
