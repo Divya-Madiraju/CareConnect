@@ -109,3 +109,24 @@ def test_patient_lifecycle_deduplication_and_access_controls() -> None:
     assert client.get(f"/api/v1/patients/{patient['id']}/export", headers=pat1_headers).status_code == 200
     assert client.get(f"/api/v1/patients/{patient['id']}", headers=pat2_headers).status_code == 403
     assert client.get(f"/api/v1/patients/{patient['id']}", headers=other_org_doc_headers).status_code == 403
+
+    # Weighted fuzzy deduplication score & consent summary
+    scored = client.post(
+        "/api/v1/patients/duplicate-score",
+        json={
+            "first_name": "Arav",
+            "last_name": "Kulkarni",
+            "date_of_birth": "1991-04-12",
+            "phone": "+919876543210",
+        },
+        headers=doc_headers,
+    )
+    assert scored.status_code == 200
+    assert len(scored.json()) == 1
+    assert scored.json()[0]["risk_level"] == "high"
+    assert scored.json()[0]["confidence_score"] >= 0.75
+
+    csum = client.get(f"/api/v1/patients/{patient['id']}/consents/summary", headers=pat1_headers)
+    assert csum.status_code == 200
+    assert csum.json()["active_count"] == 1
+    assert "treatment" in csum.json()["active_consent_types"]

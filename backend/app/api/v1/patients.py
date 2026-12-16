@@ -15,11 +15,13 @@ from backend.app.schemas.patient import (
     EmergencyContactResponse,
     PatientConsentCreate,
     PatientConsentResponse,
+    PatientConsentSummaryResponse,
     PatientCreate,
     PatientDetailResponse,
     PatientExportBundle,
     PatientResponse,
     PatientUpdate,
+    ScoredDuplicateCandidate,
 )
 from backend.app.services.patient_service import PatientService
 
@@ -60,6 +62,16 @@ def check_duplicates(
     db: Session = Depends(get_db),
 ) -> list[DuplicateCandidate]:
     return PatientService(db).find_duplicates(principal.organization_id, payload)
+
+
+@router.post("/duplicate-score", response_model=list[ScoredDuplicateCandidate])
+def score_duplicates(
+    payload: DuplicateCheckRequest,
+    min_score: float = Query(default=0.45, ge=0.1, le=1.0),
+    principal: AuthenticatedPrincipal = Depends(require_permissions("patient:read")),
+    db: Session = Depends(get_db),
+) -> list[ScoredDuplicateCandidate]:
+    return PatientService(db).score_duplicates(principal.organization_id, payload, min_score=min_score)
 
 
 @router.get("/{patient_id}", response_model=PatientDetailResponse)
@@ -103,6 +115,16 @@ def record_consent(
 ) -> PatientConsentResponse:
     consent = PatientService(db).record_consent(principal, patient_id, payload)
     return PatientConsentResponse.model_validate(consent)
+
+
+@router.get("/{patient_id}/consents/summary", response_model=PatientConsentSummaryResponse)
+def get_patient_consent_summary(
+    patient_id: str,
+    within_days: int = Query(default=30, ge=1, le=365),
+    principal: AuthenticatedPrincipal = Depends(get_current_principal),
+    db: Session = Depends(get_db),
+) -> PatientConsentSummaryResponse:
+    return PatientService(db).get_consent_summary(principal, patient_id, within_days=within_days)
 
 
 @router.get("/{patient_id}/export", response_model=PatientExportBundle)
