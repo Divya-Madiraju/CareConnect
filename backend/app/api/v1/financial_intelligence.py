@@ -79,6 +79,14 @@ def get_budget_variance(
     return FinancialIntelligenceService(db).get_budget_variance(principal.organization_id)
 
 
+@router.get("/alerts")
+def get_financial_alerts(
+    principal: AuthenticatedPrincipal = Depends(require_permissions("billing:read")),
+    db: Session = Depends(get_db),
+) -> dict:
+    return FinancialIntelligenceService(db).get_expense_and_budget_alerts(principal.organization_id)
+
+
 @router.post("/expenses", response_model=ExpenseResponse, status_code=status.HTTP_201_CREATED)
 def record_hospital_expense(
     payload: ExpenseCreate,
