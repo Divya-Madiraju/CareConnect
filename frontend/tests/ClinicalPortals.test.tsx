@@ -1,5 +1,5 @@
 import React from "react";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { AuthProvider, useAuth } from "../src/stores/authStore";
@@ -61,6 +61,9 @@ describe("CareConnect Clinical Portals", () => {
       </Wrapper>
     );
     expect(screen.getByText(/Doctor Consultation & EHR Workspace/i)).toBeInTheDocument();
+    const input = screen.getByPlaceholderText(/Enter Patient UUID to load EHR/i);
+    fireEvent.change(input, { target: { value: "12345678-1234-1234-1234-123456789012" } });
+    expect(screen.getByRole("button", { name: /Preview Safety/i })).toBeInTheDocument();
   });
 
   it("renders Intelligence page with advisory governance badge", () => {
