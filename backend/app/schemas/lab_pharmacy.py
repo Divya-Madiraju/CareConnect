@@ -262,3 +262,28 @@ class PharmacyDispenseResponse(BaseModel):
     quantity_dispensed: int
     total_amount: float
     dispensed_at: datetime
+    is_returned: bool = False
+
+
+class PharmacyDispenseReturnRequest(BaseModel):
+    reason: str = Field(min_length=3, max_length=300)
+
+
+class LowStockMedicineResponse(BaseModel):
+    medicine_id: str
+    sku: str
+    brand_name: str
+    generic_name: str
+    reorder_level: int
+    unexpired_quantity: int
+    deficit: int
+
+
+class PharmacyInventorySummaryResponse(BaseModel):
+    total_skus: int
+    total_unexpired_units: int
+    expired_units_at_risk: int
+    expiring_soon_batch_count: int
+    low_stock_sku_count: int
+    within_days: int
+

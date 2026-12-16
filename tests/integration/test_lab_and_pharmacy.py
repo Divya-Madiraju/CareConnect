@@ -116,3 +116,40 @@ def test_lab_draft_vs_released_and_pharmacy_fefo_dispensing() -> None:
     assert disp.status_code == 201
     assert disp.json()["batch_id"] == valid_batch["id"]
     assert disp.json()["total_amount"] == 135.0
+
+    # Inventory summary, formulary list, low-stock threshold, and dispense return
+    meds = client.get("/api/v1/pharmacy/medicines", headers=pharm_h)
+    assert meds.status_code == 200
+    assert len(meds.json()) == 1
+
+    med_low = client.post(
+        "/api/v1/pharmacy/medicines",
+        json={"sku": "AMOX-250", "brand_name": "Amoxil", "generic_name": "amoxicillin", "reorder_level": 50, "unit_price": 8.0},
+        headers=pharm_h,
+    ).json()
+    client.post(
+        "/api/v1/pharmacy/batches",
+        json={"medicine_id": med_low["id"], "batch_number": "LOW-01", "supplier_name": "MedSupply", "expiry_date": str(date.today() + timedelta(days=90)), "quantity_available": 15},
+        headers=pharm_h,
+    )
+    low_stock = client.get("/api/v1/pharmacy/inventory/low-stock", headers=pharm_h).json()
+    assert any(item["sku"] == "AMOX-250" and item["deficit"] == 35 for item in low_stock)
+
+    summary = client.get("/api/v1/pharmacy/inventory/summary?within_days=30", headers=pharm_h).json()
+    assert summary["total_skus"] == 2
+    assert summary["expired_units_at_risk"] == 50
+    assert summary["low_stock_sku_count"] == 1
+
+    ret = client.post(
+        f"/api/v1/pharmacy/dispenses/{disp.json()['id']}/return",
+        json={"reason": "Patient regimen switched at discharge"},
+        headers=pharm_h,
+    )
+    assert ret.status_code == 200
+    assert ret.json()["is_returned"] is True
+    dup_ret = client.post(
+        f"/api/v1/pharmacy/dispenses/{disp.json()['id']}/return",
+        json={"reason": "Duplicate return attempt"},
+        headers=pharm_h,
+    )
+    assert dup_ret.status_code == 409

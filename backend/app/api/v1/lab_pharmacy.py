@@ -25,6 +25,7 @@ from backend.app.schemas.lab_pharmacy import (
     LabSampleResponse,
     LabTestCreate,
     LabTestResponse,
+    LowStockMedicineResponse,
     MedicineBatchCreate,
     MedicineBatchResponse,
     MedicineCreate,
@@ -34,6 +35,8 @@ from backend.app.schemas.lab_pharmacy import (
     PaginatedLabWorklistResponse,
     PharmacyDispenseCreate,
     PharmacyDispenseResponse,
+    PharmacyDispenseReturnRequest,
+    PharmacyInventorySummaryResponse,
 )
 from backend.app.services.lab_pharmacy_service import LabService, PharmacyService
 
@@ -290,6 +293,34 @@ def list_expiring_batches(
     return [MedicineBatchResponse.model_validate(r) for r in rows]
 
 
+@pharmacy_router.get("/medicines", response_model=list[MedicineResponse])
+def list_medicines(
+    principal: AuthenticatedPrincipal = Depends(require_permissions("pharmacy:read")),
+    db: Session = Depends(get_db),
+) -> list[MedicineResponse]:
+    rows = PharmacyService(db).list_medicines(principal.organization_id)
+    return [MedicineResponse.model_validate(r) for r in rows]
+
+
+@pharmacy_router.get("/inventory/low-stock", response_model=list[LowStockMedicineResponse])
+def list_low_stock_medicines(
+    principal: AuthenticatedPrincipal = Depends(require_permissions("pharmacy:read")),
+    db: Session = Depends(get_db),
+) -> list[LowStockMedicineResponse]:
+    rows = PharmacyService(db).list_low_stock_medicines(principal.organization_id)
+    return [LowStockMedicineResponse.model_validate(r) for r in rows]
+
+
+@pharmacy_router.get("/inventory/summary", response_model=PharmacyInventorySummaryResponse)
+def get_pharmacy_inventory_summary(
+    within_days: int = Query(default=30, ge=1, le=365),
+    principal: AuthenticatedPrincipal = Depends(require_permissions("pharmacy:read")),
+    db: Session = Depends(get_db),
+) -> PharmacyInventorySummaryResponse:
+    summary = PharmacyService(db).get_inventory_summary(principal.organization_id, within_days=within_days)
+    return PharmacyInventorySummaryResponse.model_validate(summary)
+
+
 @pharmacy_router.post("/dispense", response_model=PharmacyDispenseResponse, status_code=status.HTTP_201_CREATED)
 def dispense_medication(
     payload: PharmacyDispenseCreate,
@@ -297,3 +328,15 @@ def dispense_medication(
     db: Session = Depends(get_db),
 ) -> PharmacyDispenseResponse:
     return PharmacyDispenseResponse.model_validate(PharmacyService(db).dispense(principal, payload))
+
+
+@pharmacy_router.post("/dispenses/{dispense_id}/return", response_model=PharmacyDispenseResponse)
+def return_dispensed_medication(
+    dispense_id: str,
+    payload: PharmacyDispenseReturnRequest,
+    principal: AuthenticatedPrincipal = Depends(require_permissions("pharmacy:dispense")),
+    db: Session = Depends(get_db),
+) -> PharmacyDispenseResponse:
+    return PharmacyDispenseResponse.model_validate(
+        PharmacyService(db).return_dispense(principal, dispense_id, reason=payload.reason)
+    )
