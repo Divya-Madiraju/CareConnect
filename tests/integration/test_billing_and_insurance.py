@@ -93,3 +93,14 @@ def test_billing_payments_refunds_claims_and_rbac() -> None:
         headers=bill_h,
     ).json()
     assert settled["status"] == "settled"
+
+    assert len(client.get("/api/v1/billing/invoices", headers=bill_h).json()) == 1
+    bal = client.get(f"/api/v1/billing/invoices/{inv_data['id']}/balance", headers=bill_h)
+    assert bal.status_code == 200
+    assert bal.json()["settled_insurance_amount"] == 500.0
+    assert bal.json()["net_patient_due"] == 200.0
+
+    csum = client.get("/api/v1/billing/insurance/claims/summary", headers=bill_h)
+    assert csum.status_code == 200
+    assert csum.json()["total_claims"] == 1
+    assert csum.json()["by_status"]["settled"] == 1

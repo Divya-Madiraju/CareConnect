@@ -265,3 +265,67 @@ class BillingService:
             claim.settled_at = datetime.now(timezone.utc)
         self.session.flush()
         return claim
+
+    def list_invoices(
+        self,
+        organization_id: str,
+        *,
+        patient_id: str | None = None,
+        status_filter: str | None = None,
+    ) -> list[Invoice]:
+        stmt = select(Invoice).where(
+            Invoice.organization_id == organization_id,
+            Invoice.is_deleted.is_(False),
+        )
+        if patient_id:
+            stmt = stmt.where(Invoice.patient_id == patient_id)
+        if status_filter:
+            stmt = stmt.where(Invoice.status == status_filter)
+        return list(self.session.scalars(stmt.order_by(Invoice.created_at.desc())).all())
+
+    def get_invoice_balance(self, organization_id: str, invoice_id: str) -> dict:
+        invoice = self.invoice_repo.get_by_id(invoice_id, organization_id)
+        refunds = list(
+            self.session.scalars(
+                select(Refund).where(Refund.organization_id == organization_id, Refund.invoice_id == invoice.id)
+            ).all()
+        )
+        claims = list(
+            self.session.scalars(
+                select(InsuranceClaim).where(
+                    InsuranceClaim.organization_id == organization_id,
+                    InsuranceClaim.invoice_id == invoice.id,
+                    InsuranceClaim.status == "settled",
+                )
+            ).all()
+        )
+        refunded = round(sum(float(r.amount) for r in refunds), 2)
+        settled_ins = round(sum(float(c.approved_amount or 0.0) for c in claims), 2)
+        net_due = max(0.0, round(float(invoice.total_amount) - float(invoice.paid_amount) + refunded - settled_ins, 2))
+        return {
+            "invoice_id": invoice.id,
+            "invoice_number": invoice.invoice_number,
+            "status": invoice.status,
+            "total_amount": round(float(invoice.total_amount), 2),
+            "paid_amount": round(float(invoice.paid_amount), 2),
+            "refunded_amount": refunded,
+            "settled_insurance_amount": settled_ins,
+            "net_patient_due": net_due,
+        }
+
+    def get_claims_summary(self, organization_id: str) -> dict:
+        claims = list(
+            self.session.scalars(
+                select(InsuranceClaim).where(InsuranceClaim.organization_id == organization_id)
+            ).all()
+        )
+        by_status: dict[str, int] = {}
+        for c in claims:
+            by_status[c.status] = by_status.get(c.status, 0) + 1
+        return {
+            "total_claims": len(claims),
+            "total_claimed_amount": round(sum(float(c.claimed_amount) for c in claims), 2),
+            "total_approved_amount": round(sum(float(c.approved_amount or 0.0) for c in claims), 2),
+            "by_status": by_status,
+            "submission_mode_notice": "Insurance claims run in sandbox manual mode for local demonstration.",
+        }
