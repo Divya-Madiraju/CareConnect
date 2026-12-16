@@ -17,6 +17,7 @@ from backend.app.schemas.prescription import (
     PrescriptionCancelRequest,
     PrescriptionCreate,
     PrescriptionResponse,
+    PrescriptionSafetyPreviewResponse,
 )
 from backend.app.services.prescription_service import PrescriptionService
 
@@ -41,6 +42,34 @@ def add_drug_interaction(
 ) -> DrugInteractionResponse:
     ref = PrescriptionService(db).add_drug_interaction(principal, payload)
     return DrugInteractionResponse.model_validate(ref)
+
+
+@router.get("/references/medications", response_model=list[MedicationReferenceResponse])
+def list_medication_references(
+    principal: AuthenticatedPrincipal = Depends(require_permissions("prescription:read")),
+    db: Session = Depends(get_db),
+) -> list[MedicationReferenceResponse]:
+    rows = PrescriptionService(db).list_medication_references(principal.organization_id)
+    return [MedicationReferenceResponse.model_validate(r) for r in rows]
+
+
+@router.get("/references/interactions", response_model=list[DrugInteractionResponse])
+def list_drug_interactions(
+    principal: AuthenticatedPrincipal = Depends(require_permissions("prescription:read")),
+    db: Session = Depends(get_db),
+) -> list[DrugInteractionResponse]:
+    rows = PrescriptionService(db).list_drug_interactions(principal.organization_id)
+    return [DrugInteractionResponse.model_validate(r) for r in rows]
+
+
+@router.post("/safety-preview", response_model=PrescriptionSafetyPreviewResponse)
+def preview_prescription_safety(
+    payload: PrescriptionCreate,
+    principal: AuthenticatedPrincipal = Depends(require_permissions("prescription:prescribe")),
+    db: Session = Depends(get_db),
+) -> PrescriptionSafetyPreviewResponse:
+    result = PrescriptionService(db).preview_safety(principal.organization_id, payload)
+    return PrescriptionSafetyPreviewResponse.model_validate(result)
 
 
 @router.post("", response_model=PrescriptionResponse, status_code=status.HTTP_201_CREATED)

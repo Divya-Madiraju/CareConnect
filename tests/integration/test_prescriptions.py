@@ -146,3 +146,32 @@ def test_prescription_safety_checks_pharmacist_verify_and_pdf() -> None:
     assert pdf_res.status_code == 200
     assert pdf_res.headers["content-type"] == "application/pdf"
     assert pdf_res.content.startswith(b"%PDF")
+
+    # Curated reference listing and pediatric safety preview
+    assert len(client.get("/api/v1/prescriptions/references/medications", headers=doc_h).json()) == 1
+    assert len(client.get("/api/v1/prescriptions/references/interactions", headers=doc_h).json()) == 1
+
+    peds_patient = client.post(
+        "/api/v1/patients",
+        json={
+            "first_name": "Aarav",
+            "last_name": "Nair",
+            "date_of_birth": "2018-04-12",
+            "gender": "male",
+            "phone": "+919844556688",
+        },
+        headers=doc_h,
+    ).json()
+    preview = client.post(
+        "/api/v1/prescriptions/safety-preview",
+        json={
+            "patient_id": peds_patient["id"],
+            "items": [{"medication_name": "Aspirin 75mg", "generic_name": "aspirin", "dosage_mg": 75, "dosage_display": "75mg", "frequency": "OD"}],
+        },
+        headers=doc_h,
+    )
+    assert preview.status_code == 200
+    pdata = preview.json()
+    assert pdata["is_pediatric"] is True
+    assert pdata["requires_override"] is True
+    assert any(w["warning_type"] == "pediatric_caution" for w in pdata["warnings"])

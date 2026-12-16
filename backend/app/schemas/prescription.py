@@ -73,10 +73,19 @@ class PrescriptionCreate(BaseModel):
 
 
 class SafetyWarning(BaseModel):
-    warning_type: Literal["allergy", "duplicate_therapy", "drug_interaction", "dose_range"]
+    warning_type: Literal["allergy", "duplicate_therapy", "drug_interaction", "dose_range", "pediatric_caution"]
     severity: Literal["info", "warning", "high", "critical"]
     medication: str
     message: str
+
+
+class PrescriptionSafetyPreviewResponse(BaseModel):
+    patient_id: str
+    patient_age_years: int | None
+    is_pediatric: bool
+    blocking_count: int
+    requires_override: bool
+    warnings: list[SafetyWarning]
 
 
 class PrescriptionItemResponse(BaseModel):
