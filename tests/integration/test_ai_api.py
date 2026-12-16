@@ -64,3 +64,8 @@ def test_ai_endpoints_governance_and_predictions() -> None:
     assert audit.status_code == 200
     assert audit.json()["all_advisory_compliant"] is True
     assert audit.json()["total_models"] >= 9
+
+    rf = client.post("/api/v1/ai/triage-red-flags", json={"text": "Patient reports chest pain"}, headers=headers)
+    assert rf.status_code == 200
+    assert rf.json()["red_flags_detected"] is True
+    assert rf.json()["advisory_only"] is True

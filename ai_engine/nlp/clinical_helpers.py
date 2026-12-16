@@ -159,3 +159,18 @@ class ClinicalIntelligenceHelpers:
             "suggestions": suggestions,
             "disclaimer": "Candidate coding suggestions only; requires authorized coder/clinician review before finalization.",
         }
+
+    @staticmethod
+    def screen_red_flags(symptom_text: str) -> dict[str, Any]:
+        """Screen intake text for emergency red-flag symptoms; strictly advisory, never replaces clinician triage."""
+        low = symptom_text.lower()
+        matched = sorted(kw for kw in URGENT_SYMPTOM_KEYWORDS if kw in low)
+        return {
+            "is_ai_generated": True,
+            "advisory_only": True,
+            "red_flags_detected": len(matched) > 0,
+            "matched_keywords": matched,
+            "recommended_action": "immediate_clinician_triage" if matched else "standard_intake_review",
+            "requires_human_triage": True,
+            "disclaimer": "Advisory intake keyword screen only; qualified clinician triage is mandatory.",
+        }

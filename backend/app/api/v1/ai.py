@@ -189,6 +189,14 @@ def suggest_icd10_codes(
     return ClinicalIntelligenceHelpers.suggest_icd10_codes(payload.text)
 
 
+@router.post("/triage-red-flags")
+def screen_triage_red_flags(
+    payload: TextPayload,
+    _principal: AuthenticatedPrincipal = Depends(get_current_principal),
+) -> dict:
+    return ClinicalIntelligenceHelpers.screen_red_flags(payload.text)
+
+
 @router.post("/risk-stratification")
 def stratify_patient_risk(
     payload: RiskStratificationRequest,
