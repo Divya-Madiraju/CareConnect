@@ -76,6 +76,7 @@ describe("CareConnect Clinical Portals", () => {
       </Wrapper>
     );
     expect(screen.getByText(/Advisory Decision Support Only/i)).toBeInTheDocument();
+    expect(screen.getByText(/Clinical Oversight Requirement/i)).toBeInTheDocument();
     expect(screen.getByText(/Model Governance Registry/i)).toBeInTheDocument();
   });
 
