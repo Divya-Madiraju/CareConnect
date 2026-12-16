@@ -6,7 +6,7 @@ from contextlib import contextmanager
 from typing import Generator
 
 from fastapi import Request
-from sqlalchemy import Engine, create_engine, event, text
+from sqlalchemy import Engine, create_engine, event, inspect, text
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -86,6 +86,24 @@ class DatabaseManager:
             return True
         except Exception:
             return False
+
+    def pool_diagnostics(self) -> dict[str, object]:
+        """Return database dialect, connection pool class/status, and live schema table count."""
+        pool = self.engine.pool
+        pool_status = pool.status() if callable(getattr(pool, "status", None)) else "unavailable"
+        try:
+            live_tables = inspect(self.engine).get_table_names()
+            live_table_count = len(live_tables)
+        except Exception:
+            live_table_count = 0
+        return {
+            "connected": self.check_health(),
+            "dialect": self.engine.dialect.name,
+            "pool_class": pool.__class__.__name__,
+            "pool_status": pool_status,
+            "live_table_count": live_table_count,
+            "registered_metadata_tables": len(Base.metadata.tables),
+        }
 
 
 _default_manager: DatabaseManager | None = None
