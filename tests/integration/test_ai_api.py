@@ -59,3 +59,8 @@ def test_ai_endpoints_governance_and_predictions() -> None:
     )
     assert summary.status_code == 200
     assert summary.json()["requires_clinician_review"] is True
+
+    audit = client.get("/api/v1/ai/governance/audit", headers=headers)
+    assert audit.status_code == 200
+    assert audit.json()["all_advisory_compliant"] is True
+    assert audit.json()["total_models"] >= 9

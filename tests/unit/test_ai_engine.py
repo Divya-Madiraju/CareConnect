@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from ai_engine.appointment_prediction.model import NoShowRiskPredictor
+from ai_engine.base import ModelGovernanceCard, validate_governance_card
 from ai_engine.demand_forecasting.model import DemandForecaster
 from ai_engine.nlp.clinical_helpers import ClinicalIntelligenceHelpers
 from ai_engine.readmission_analytics.model import ReadmissionRiskModel
@@ -62,3 +63,25 @@ def test_demand_forecaster_and_nlp_safety_boundaries() -> None:
     codes = ClinicalIntelligenceHelpers.suggest_icd10_codes("Patient with acute cough and high blood pressure")
     assert codes["finalized"] is False
     assert any(c["icd10_code"] == "I10" for c in codes["suggestions"])
+
+
+def test_governance_card_contract_validator() -> None:
+    noshow = NoShowRiskPredictor()
+    assert validate_governance_card(noshow.governance) == []
+
+    unsafe = ModelGovernanceCard(
+        model_id="unsafe-test",
+        model_version="0.1",
+        intended_purpose="Test",
+        input_features=["x"],
+        output_definition="y",
+        training_data_provenance="test",
+        validation_methodology="test",
+        evaluation_metrics={},
+        known_limitations="",
+        bias_evaluation="test",
+        human_oversight_requirements="",
+        advisory_only=False,
+    )
+    issues = validate_governance_card(unsafe)
+    assert len(issues) == 4

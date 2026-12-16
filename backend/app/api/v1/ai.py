@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
 from ai_engine.appointment_prediction.model import NoShowRiskPredictor
+from ai_engine.base import validate_governance_card
 from ai_engine.demand_forecasting.model import DemandForecaster
 from ai_engine.monitoring.drift import ModelDriftMonitor
 from ai_engine.nlp.clinical_helpers import ClinicalIntelligenceHelpers
@@ -96,6 +97,36 @@ def list_model_governance_cards(
         ModelDriftMonitor.governance.to_dict(),
         HospitalResourceOptimizer.governance.to_dict(),
     ]
+
+
+@router.get("/governance/audit")
+def audit_ai_governance_contracts(
+    _principal: AuthenticatedPrincipal = Depends(get_current_principal),
+) -> dict:
+    cards = [
+        _noshow_model.governance.to_dict(),
+        _readmission_model.governance.to_dict(),
+        _demand_forecaster.governance.to_dict(),
+        _risk_stratifier.governance.to_dict(),
+        ClinicalIntelligenceHelpers.summarizer_card.to_dict(),
+        _segmentation_model.governance.to_dict(),
+        OperationalAnomalyDetector.governance.to_dict(),
+        ModelDriftMonitor.governance.to_dict(),
+        HospitalResourceOptimizer.governance.to_dict(),
+    ]
+    results = []
+    compliant = 0
+    for c in cards:
+        issues = validate_governance_card(c)
+        if not issues:
+            compliant += 1
+        results.append({"model_id": c["model_id"], "compliant": len(issues) == 0, "issues": issues})
+    return {
+        "total_models": len(cards),
+        "compliant_models": compliant,
+        "all_advisory_compliant": compliant == len(cards),
+        "models": results,
+    }
 
 
 @router.post("/no-show-risk")
