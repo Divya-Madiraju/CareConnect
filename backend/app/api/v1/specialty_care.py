@@ -7,6 +7,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, status
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.app.core.exceptions import ClinicalSafetyError
@@ -281,3 +282,61 @@ def record_mental_health_assessment(
     db.flush()
     db.refresh(assess)
     return {"id": assess.id, "depression_severity": severity, "confidentiality_restricted": True}
+
+
+@router.get("/dialysis/patients/{patient_id}/summary")
+def get_patient_dialysis_summary(
+    patient_id: str,
+    principal: AuthenticatedPrincipal = Depends(require_permissions("ehr:read")),
+    db: Session = Depends(get_db),
+) -> dict:
+    TenantScopedRepository(Patient, db).get_by_id(patient_id, principal.organization_id)
+    sessions = list(
+        db.scalars(
+            select(DialysisSession).where(
+                DialysisSession.organization_id == principal.organization_id,
+                DialysisSession.patient_id == patient_id,
+            )
+        ).all()
+    )
+    kt_vals = [float(s.kt_v_achieved) for s in sessions]
+    adequate_count = sum(1 for v in kt_vals if v >= 1.2)
+    return {
+        "patient_id": patient_id,
+        "total_sessions": len(sessions),
+        "adequate_sessions": adequate_count,
+        "adequacy_rate_pct": round((adequate_count / len(sessions)) * 100.0, 2) if sessions else 0.0,
+        "average_kt_v": round(sum(kt_vals) / len(kt_vals), 2) if kt_vals else None,
+        "average_ultrafiltration_ml": (
+            round(sum(s.ultrafiltration_ml for s in sessions) / len(sessions), 2) if sessions else None
+        ),
+    }
+
+
+@router.get("/oncology/cases/{case_id}/summary")
+def get_oncology_case_summary(
+    case_id: str,
+    principal: AuthenticatedPrincipal = Depends(require_permissions("ehr:read")),
+    db: Session = Depends(get_db),
+) -> dict:
+    case = TenantScopedRepository(OncologyCase, db).get_by_id(case_id, principal.organization_id)
+    cycles = list(
+        db.scalars(
+            select(ChemotherapyCycle)
+            .where(
+                ChemotherapyCycle.organization_id == principal.organization_id,
+                ChemotherapyCycle.oncology_case_id == case.id,
+            )
+            .order_by(ChemotherapyCycle.cycle_number.asc())
+        ).all()
+    )
+    max_tox = max((c.toxicity_grade for c in cycles), default=0)
+    return {
+        "case_id": case.id,
+        "regimen_name": case.regimen_name,
+        "tnm_stage": case.tnm_stage,
+        "cycles_administered": len(cycles),
+        "total_administered_dose_mg": round(sum(float(c.administered_dose_mg) for c in cycles), 2),
+        "max_toxicity_grade": max_tox,
+        "dose_reduction_review_recommended": max_tox >= 3,
+    }
