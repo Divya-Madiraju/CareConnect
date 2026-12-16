@@ -6,7 +6,7 @@ import json
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import select
+from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
 from backend.app.core.exceptions import ValidationConflictError
@@ -190,3 +190,62 @@ class CriticalCareService:
         vehicle.status = "available"
         self.session.flush()
         return mission
+
+    def get_icu_stay_summary(self, organization_id: str, icu_stay_id: str) -> dict:
+        """Summarize ICU stay ventilator weaning readiness and cumulative fluid balance."""
+        stay = self.icu_repo.get_by_id(icu_stay_id, organization_id)
+        latest_vent = self.session.scalar(
+            select(VentilatorObservation)
+            .where(
+                VentilatorObservation.organization_id == organization_id,
+                VentilatorObservation.icu_stay_id == stay.id,
+            )
+            .order_by(desc(VentilatorObservation.recorded_at))
+        )
+        flowsheets = list(
+            self.session.scalars(
+                select(IcuFlowsheetEntry)
+                .where(
+                    IcuFlowsheetEntry.organization_id == organization_id,
+                    IcuFlowsheetEntry.icu_stay_id == stay.id,
+                )
+                .order_by(desc(IcuFlowsheetEntry.recorded_at))
+            ).all()
+        )
+        cumulative_balance = round(sum(float(f.net_balance_ml) for f in flowsheets), 2)
+        return {
+            "icu_stay_id": stay.id,
+            "icu_stay_number": stay.icu_stay_number,
+            "acuity_level": stay.acuity_level,
+            "ventilator_dependent": stay.ventilator_dependent,
+            "latest_weaning_candidate": latest_vent.weaning_candidate if latest_vent else None,
+            "latest_fio2_percent": float(latest_vent.fio2_percent) if latest_vent else None,
+            "latest_net_balance_ml": float(flowsheets[0].net_balance_ml) if flowsheets else None,
+            "cumulative_net_balance_ml": cumulative_balance,
+            "flowsheet_entry_count": len(flowsheets),
+        }
+
+    def get_ambulance_fleet_telemetry(self, organization_id: str) -> dict:
+        """Aggregate fleet availability, active EMS missions, and average dispatch ETA."""
+        units = list(
+            self.session.scalars(
+                select(AmbulanceVehicle).where(
+                    AmbulanceVehicle.organization_id == organization_id,
+                    AmbulanceVehicle.is_deleted.is_(False),
+                )
+            ).all()
+        )
+        missions = list(
+            self.session.scalars(
+                select(AmbulanceDispatch).where(AmbulanceDispatch.organization_id == organization_id)
+            ).all()
+        )
+        etas = [m.eta_minutes for m in missions if m.eta_minutes is not None]
+        return {
+            "total_units": len(units),
+            "available_units": sum(1 for u in units if u.status == "available"),
+            "dispatched_units": sum(1 for u in units if u.status == "dispatched"),
+            "active_missions": sum(1 for m in missions if m.status == "dispatched"),
+            "completed_missions": sum(1 for m in missions if m.status == "completed"),
+            "average_eta_minutes": round(sum(etas) / len(etas), 2) if etas else None,
+        }
