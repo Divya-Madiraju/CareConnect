@@ -5,6 +5,7 @@ import { MemoryRouter } from "react-router-dom";
 import { AuthProvider, useAuth } from "../src/stores/authStore";
 import { PatientsPage } from "../src/pages/PatientsPage";
 import { AppointmentsPage } from "../src/pages/AppointmentsPage";
+import { BillingPage, OperationsPage } from "../src/pages/OperationsAndBillingPages";
 import { ClinicalWorkspacePage } from "../src/pages/ClinicalWorkspacePage";
 import { IntelligencePage } from "../src/pages/IntelligencePage";
 
@@ -88,5 +89,18 @@ describe("CareConnect Clinical Portals", () => {
     );
     expect(screen.getByText("Provider Availability Matrix")).toBeInTheDocument();
     expect(screen.getByText("Priority Waitlist Queue")).toBeInTheDocument();
+  });
+
+  it("renders OperationsPage occupancy KPIs and BillingPage claims summary", () => {
+    render(
+      <Wrapper>
+        <WithDoctorAuth>
+          <OperationsPage />
+          <BillingPage />
+        </WithDoctorAuth>
+      </Wrapper>
+    );
+    expect(screen.getByText("ED SLA Breaches")).toBeInTheDocument();
+    expect(screen.getByText("Sandbox Insurance Claims Summary")).toBeInTheDocument();
   });
 });

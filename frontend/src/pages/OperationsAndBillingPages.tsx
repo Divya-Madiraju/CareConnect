@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "../services/apiClient";
 import { useAuth } from "../stores/authStore";
-import { EmptyState, SectionCard, StatusBadge } from "../components/ui/Primitives";
+import { AdvisoryNotice, EmptyState, MetricCard, SectionCard, StatusBadge } from "../components/ui/Primitives";
 
 interface BedItem {
   id: string;
@@ -32,11 +32,46 @@ export function OperationsPage() {
     enabled: Boolean(accessToken),
   });
 
+  const occupancyQuery = useQuery({
+    queryKey: ["bed-occupancy-summary"],
+    queryFn: () =>
+      apiRequest<{
+        total_beds: number;
+        occupied_beds: number;
+        available_beds: number;
+        overall_occupancy_rate_pct: number;
+      }>("/operations/beds/occupancy", { token: accessToken }),
+    enabled: Boolean(accessToken),
+  });
+
+  const slaQuery = useQuery({
+    queryKey: ["ed-sla-status"],
+    queryFn: () =>
+      apiRequest<{ active_count: number; breached_count: number }>("/operations/emergency/sla-status", {
+        token: accessToken,
+      }),
+    enabled: Boolean(accessToken),
+  });
+
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-lg font-semibold text-slate-900">Nursing, Beds & Emergency Triage</h1>
         <p className="text-xs text-slate-500">Real-time bed availability and prioritized ED intake queue</p>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <MetricCard label="Total Beds" value={occupancyQuery.data?.total_beds ?? 0} tone="info" />
+        <MetricCard
+          label="Occupancy Rate"
+          value={`${occupancyQuery.data?.overall_occupancy_rate_pct ?? 0}%`}
+          tone={(occupancyQuery.data?.overall_occupancy_rate_pct ?? 0) >= 85 ? "warning" : "success"}
+        />
+        <MetricCard label="Active ED Cases" value={slaQuery.data?.active_count ?? 0} tone="info" />
+        <MetricCard
+          label="ED SLA Breaches"
+          value={slaQuery.data?.breached_count ?? 0}
+          tone={(slaQuery.data?.breached_count ?? 0) > 0 ? "danger" : "success"}
+        />
       </div>
       <div className="grid gap-6 lg:grid-cols-2">
         <SectionCard title="Available Hospital Beds">
@@ -91,7 +126,20 @@ export function BillingPage() {
     enabled: Boolean(accessToken),
   });
 
+  const claimsSummaryQuery = useQuery({
+    queryKey: ["claims-summary"],
+    queryFn: () =>
+      apiRequest<{
+        total_claims: number;
+        total_claimed_amount: number;
+        total_approved_amount: number;
+        submission_mode_notice: string;
+      }>("/billing/insurance/claims/summary", { token: accessToken }),
+    enabled: Boolean(accessToken),
+  });
+
   const s = summaryQuery.data;
+  const c = claimsSummaryQuery.data;
 
   return (
     <div className="space-y-6">
@@ -113,6 +161,17 @@ export function BillingPage() {
           <p className="text-2xl font-semibold text-amber-700">{s?.total_outstanding?.toFixed(2) ?? "0.00"}</p>
         </SectionCard>
       </div>
+      <SectionCard title="Sandbox Insurance Claims Summary">
+        <div className="grid gap-4 sm:grid-cols-3 mb-3">
+          <MetricCard label="Total Claims" value={c?.total_claims ?? 0} tone="info" />
+          <MetricCard label="Claimed Amount" value={c?.total_claimed_amount?.toFixed(2) ?? "0.00"} tone="neutral" />
+          <MetricCard label="Approved Amount" value={c?.total_approved_amount?.toFixed(2) ?? "0.00"} tone="success" />
+        </div>
+        <AdvisoryNotice
+          title="Sandbox Claims Mode"
+          message={c?.submission_mode_notice || "Insurance claims operate in sandbox manual mode for local verification."}
+        />
+      </SectionCard>
     </div>
   );
 }
