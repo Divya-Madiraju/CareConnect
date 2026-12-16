@@ -53,12 +53,20 @@ def readiness(request: Request):
 @router.get("/telemetry", summary="Cache and runtime subsystem telemetry")
 def runtime_telemetry(request: Request) -> dict[str, object]:
     settings = _get_settings(request)
+    db_manager = _get_db_manager(request)
     cache = getattr(request.app.state, "cache", None) or CacheService(settings.redis_url, socket_timeout=0.3)
     task_queue = getattr(request.app.state, "task_queue", None) or TaskQueueService(
         settings.redis_url, socket_timeout=0.3
     )
     return {
         "environment": settings.app_env,
+        "database": db_manager.pool_diagnostics(),
         "cache": cache.telemetry_summary(),
         "task_queue": task_queue.queue_health(),
     }
+
+
+@router.get("/db", summary="Database pool and schema health diagnostics")
+def database_diagnostics(request: Request) -> dict[str, object]:
+    db_manager = _get_db_manager(request)
+    return db_manager.pool_diagnostics()

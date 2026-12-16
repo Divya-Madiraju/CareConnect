@@ -57,3 +57,19 @@ def test_health_endpoints_return_liveness_and_readiness() -> None:
     ready = client.get("/api/v1/health/ready")
     assert ready.status_code == 200
     assert ready.json()["database"] == "connected"
+
+    app.state.db_manager.create_all()
+    db_diag = client.get("/api/v1/health/db")
+    assert db_diag.status_code == 200
+    diag_body = db_diag.json()
+    assert diag_body["connected"] is True
+    assert diag_body["dialect"] == "sqlite"
+    assert diag_body["live_table_count"] >= 10
+    assert diag_body["registered_metadata_tables"] >= diag_body["live_table_count"]
+
+    telemetry = client.get("/api/v1/health/telemetry")
+    assert telemetry.status_code == 200
+    tel_body = telemetry.json()
+    assert "database" in tel_body
+    assert "cache" in tel_body
+    assert "task_queue" in tel_body
