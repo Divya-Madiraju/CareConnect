@@ -41,12 +41,27 @@ const registerPatientSchema = z.object({
 
 type RegisterPatientForm = z.infer<typeof registerPatientSchema>;
 
+interface ScoredDuplicate {
+  patient_id: string;
+  mrn: string;
+  full_name: string;
+  confidence_score: number;
+  risk_level: "low" | "moderate" | "high";
+}
+
+interface ConsentSummary {
+  active_count: number;
+  expiring_soon_count: number;
+  active_consent_types: string[];
+}
+
 export function PatientsPage() {
   const { accessToken } = useAuth();
   const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedPatient, setSelectedPatient] = useState<PatientItem | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [duplicateHits, setDuplicateHits] = useState<ScoredDuplicate[]>([]);
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ["patients", searchQuery],
@@ -61,11 +76,39 @@ export function PatientsPage() {
   const {
     register,
     handleSubmit,
+    getValues,
     reset,
     formState: { errors },
   } = useForm<RegisterPatientForm>({
     resolver: zodResolver(registerPatientSchema),
     defaultValues: { gender: "female" },
+  });
+
+  const consentSummaryQuery = useQuery({
+    queryKey: ["patient-consent-summary", selectedPatient?.id],
+    queryFn: () =>
+      apiRequest<ConsentSummary>(`/patients/${selectedPatient?.id}/consents/summary`, {
+        token: accessToken,
+      }),
+    enabled: Boolean(accessToken && selectedPatient?.id),
+  });
+
+  const duplicateScoreMutation = useMutation({
+    mutationFn: () => {
+      const vals = getValues();
+      return apiRequest<ScoredDuplicate[]>("/patients/duplicate-score", {
+        method: "POST",
+        token: accessToken,
+        body: JSON.stringify({
+          first_name: vals.first_name || "",
+          last_name: vals.last_name || "",
+          date_of_birth: vals.date_of_birth || "1990-01-01",
+          phone: vals.phone || null,
+          email: vals.email || null,
+        }),
+      });
+    },
+    onSuccess: (hits) => setDuplicateHits(hits),
   });
 
   const createMutation = useMutation({
@@ -186,13 +229,33 @@ export function PatientsPage() {
               />
             </div>
 
-            <button
-              type="submit"
-              disabled={createMutation.isPending}
-              className="w-full rounded-md bg-sky-700 px-4 py-2 text-sm font-medium text-white hover:bg-sky-800 disabled:opacity-60"
-            >
-              {createMutation.isPending ? "Registering..." : "Register Patient"}
-            </button>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => duplicateScoreMutation.mutate()}
+                disabled={duplicateScoreMutation.isPending}
+                className="flex-1 rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+              >
+                {duplicateScoreMutation.isPending ? "Checking..." : "Check Duplicates"}
+              </button>
+              <button
+                type="submit"
+                disabled={createMutation.isPending}
+                className="flex-1 rounded-md bg-sky-700 px-3 py-2 text-sm font-medium text-white hover:bg-sky-800 disabled:opacity-60"
+              >
+                {createMutation.isPending ? "Registering..." : "Register Patient"}
+              </button>
+            </div>
+            {duplicateHits.length > 0 && (
+              <div className="rounded border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">
+                <p className="font-semibold">{duplicateHits.length} potential duplicate(s) found</p>
+                {duplicateHits.map((hit) => (
+                  <p key={hit.patient_id}>
+                    {hit.full_name} ({hit.mrn}) &middot; {Math.round(hit.confidence_score * 100)}% ({hit.risk_level})
+                  </p>
+                ))}
+              </div>
+            )}
           </form>
         </SectionCard>
 
@@ -267,6 +330,18 @@ export function PatientsPage() {
                 Blood Group: {selectedPatient.blood_group || "Not recorded"} &middot; Email:{" "}
                 {selectedPatient.email || "Not recorded"}
               </p>
+              {consentSummaryQuery.data && (
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <StatusBadge variant="success">
+                    {consentSummaryQuery.data.active_count} Active Consent(s)
+                  </StatusBadge>
+                  {consentSummaryQuery.data.expiring_soon_count > 0 && (
+                    <StatusBadge variant="warning">
+                      {consentSummaryQuery.data.expiring_soon_count} Expiring Soon
+                    </StatusBadge>
+                  )}
+                </div>
+              )}
             </div>
           )}
         </SectionCard>

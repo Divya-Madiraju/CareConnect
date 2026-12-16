@@ -48,6 +48,7 @@ describe("CareConnect Clinical Portals", () => {
     );
     expect(screen.getByText("Patient Registry")).toBeInTheDocument();
     expect(screen.getByPlaceholderText(/Search MRN/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Check Duplicates/i })).toBeInTheDocument();
   });
 
   it("renders Doctor Consultation EHR workspace prompt", () => {
