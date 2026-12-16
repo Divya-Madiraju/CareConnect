@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Literal
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
@@ -185,3 +185,21 @@ def record_dr_drill(
 ) -> DRDrillResponse:
     drill = ContinuityProtocolsService(db).record_dr_drill(principal, **payload.model_dump())
     return DRDrillResponse.model_validate(drill)
+
+
+@router.get("/referrals", response_model=list[ReferralResponse])
+def list_referrals(
+    status_filter: str | None = Query(default=None, alias="status"),
+    principal: AuthenticatedPrincipal = Depends(require_permissions("patient:read")),
+    db: Session = Depends(get_db),
+) -> list[ReferralResponse]:
+    rows = ContinuityProtocolsService(db).list_referrals(principal.organization_id, status_filter=status_filter)
+    return [ReferralResponse.model_validate(r) for r in rows]
+
+
+@router.get("/summary")
+def get_continuity_summary(
+    principal: AuthenticatedPrincipal = Depends(require_permissions("org:read")),
+    db: Session = Depends(get_db),
+) -> dict:
+    return ContinuityProtocolsService(db).get_continuity_summary(principal.organization_id)

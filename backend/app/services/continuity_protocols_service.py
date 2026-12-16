@@ -227,3 +227,33 @@ class ContinuityProtocolsService:
             details={"drill_code": drill_code, "outcome": outcome},
         )
         return created
+
+    def list_referrals(self, organization_id: str, *, status_filter: str | None = None) -> list[ClinicalReferral]:
+        stmt = select(ClinicalReferral).where(ClinicalReferral.organization_id == organization_id)
+        if status_filter:
+            stmt = stmt.where(ClinicalReferral.status == status_filter)
+        return list(self.session.scalars(stmt.order_by(ClinicalReferral.created_at.desc())).all())
+
+    def get_continuity_summary(self, organization_id: str) -> dict:
+        protocols = self.list_protocols(organization_id)
+        referrals = self.list_referrals(organization_id)
+        capacities = list(
+            self.session.scalars(
+                select(CapacityPlanSnapshot).where(CapacityPlanSnapshot.organization_id == organization_id)
+            ).all()
+        )
+        drills = list(
+            self.session.scalars(
+                select(DisasterRecoveryDrill).where(DisasterRecoveryDrill.organization_id == organization_id)
+            ).all()
+        )
+        passed_drills = sum(1 for d in drills if d.outcome == "passed")
+        return {
+            "total_protocols": len(protocols),
+            "approved_protocols": sum(1 for p in protocols if p.approval_status == "approved"),
+            "total_referrals": len(referrals),
+            "pending_referrals": sum(1 for r in referrals if r.status == "pending"),
+            "critical_surge_snapshots": sum(1 for c in capacities if c.surge_alert_level == "critical_surge"),
+            "total_dr_drills": len(drills),
+            "dr_pass_rate_pct": round((passed_drills / len(drills)) * 100.0, 2) if drills else 0.0,
+        }
