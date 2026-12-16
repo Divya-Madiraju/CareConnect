@@ -45,6 +45,16 @@ def test_noshow_and_readmission_models_provide_governance_and_explainability() -
     assert score["advisory_only"] is True
     assert 0.0 <= score["readmission_risk_score"] <= 1.0
 
+    plan = readm.suggest_interventions(
+        prior_admissions_12m=3,
+        length_of_stay_days=9,
+        comorbidity_count=4,
+        ed_visits_6m=2,
+        follow_up_scheduled=False,
+    )
+    assert plan["requires_clinician_signoff"] is True
+    assert len(plan["recommended_follow_up_actions"]) >= 3
+
 
 def test_demand_forecaster_and_nlp_safety_boundaries() -> None:
     forecaster = DemandForecaster()
