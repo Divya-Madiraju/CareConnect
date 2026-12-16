@@ -105,3 +105,14 @@ def test_inpatient_admission_transfer_discharge_and_emergency_queue() -> None:
     queue = client.get("/api/v1/operations/emergency/queue", headers=nurse_h).json()
     assert len(queue) == 1
     assert queue[0]["triage_level"] == 1
+
+    occ = client.get("/api/v1/operations/beds/occupancy", headers=nurse_h)
+    assert occ.status_code == 200
+    assert occ.json()["total_beds"] == 2
+    assert occ.json()["available_beds"] == 2
+
+    sla = client.get("/api/v1/operations/emergency/sla-status?reference_time=2099-01-01T00:00:00Z", headers=nurse_h)
+    assert sla.status_code == 200
+    assert sla.json()["active_count"] == 1
+    assert sla.json()["breached_count"] == 1
+    assert sla.json()["items"][0]["sla_target_minutes"] == 5

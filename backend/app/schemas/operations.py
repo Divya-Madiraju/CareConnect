@@ -151,3 +151,37 @@ class EmergencyEncounterResponse(BaseModel):
     status: str
     arrived_at: datetime
     disposition: str | None
+
+
+class WardOccupancyItem(BaseModel):
+    ward_id: str
+    ward_name: str
+    ward_type: str
+    total_beds: int
+    occupied_beds: int
+    available_beds: int
+    occupancy_rate_pct: float
+
+
+class BedOccupancySummaryResponse(BaseModel):
+    total_beds: int
+    occupied_beds: int
+    available_beds: int
+    overall_occupancy_rate_pct: float
+    wards: list[WardOccupancyItem]
+
+
+class EmergencySlaItem(BaseModel):
+    encounter_id: str
+    triage_number: str
+    triage_level: int
+    chief_complaint: str
+    wait_minutes: float
+    sla_target_minutes: int
+    sla_breached: bool
+
+
+class EmergencySlaStatusResponse(BaseModel):
+    active_count: int
+    breached_count: int
+    items: list[EmergencySlaItem]

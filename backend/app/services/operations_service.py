@@ -265,3 +265,82 @@ class OperationsService:
         enc.timeline_json = json.dumps(timeline)
         self.session.flush()
         return enc
+
+    def get_bed_occupancy_summary(self, organization_id: str) -> dict:
+        """Compute per-ward and overall inpatient bed occupancy percentages."""
+        wards = list(
+            self.session.scalars(
+                select(Ward).where(Ward.organization_id == organization_id, Ward.is_deleted.is_(False))
+            ).all()
+        )
+        beds = list(
+            self.session.scalars(
+                select(Bed).where(Bed.organization_id == organization_id, Bed.is_deleted.is_(False))
+            ).all()
+        )
+
+        ward_items: list[dict] = []
+        for ward in wards:
+            ward_beds = [b for b in beds if b.ward_id == ward.id]
+            total = len(ward_beds)
+            occupied = sum(1 for b in ward_beds if b.status == "occupied")
+            available = sum(1 for b in ward_beds if b.status == "available")
+            rate = round((occupied / total) * 100.0, 2) if total > 0 else 0.0
+            ward_items.append(
+                {
+                    "ward_id": ward.id,
+                    "ward_name": ward.name,
+                    "ward_type": ward.ward_type,
+                    "total_beds": total,
+                    "occupied_beds": occupied,
+                    "available_beds": available,
+                    "occupancy_rate_pct": rate,
+                }
+            )
+
+        total_all = len(beds)
+        occupied_all = sum(1 for b in beds if b.status == "occupied")
+        available_all = sum(1 for b in beds if b.status == "available")
+        overall_rate = round((occupied_all / total_all) * 100.0, 2) if total_all > 0 else 0.0
+        return {
+            "total_beds": total_all,
+            "occupied_beds": occupied_all,
+            "available_beds": available_all,
+            "overall_occupancy_rate_pct": overall_rate,
+            "wards": ward_items,
+        }
+
+    def get_emergency_sla_status(
+        self,
+        organization_id: str,
+        *,
+        reference_time: datetime | None = None,
+    ) -> dict:
+        """Evaluate active ED triage encounters against acuity-based waiting SLA budgets."""
+        sla_by_level = {1: 5, 2: 15, 3: 30, 4: 60, 5: 120}
+        now = _as_utc(reference_time) if reference_time else datetime.now(timezone.utc)
+        queue = self.emergency_queue(organization_id)
+        items: list[dict] = []
+        breached_count = 0
+        for enc in queue:
+            wait_min = max(0.0, round((now - _as_utc(enc.arrived_at)).total_seconds() / 60.0, 2))
+            target = sla_by_level.get(enc.triage_level, 60)
+            breached = wait_min > target
+            if breached:
+                breached_count += 1
+            items.append(
+                {
+                    "encounter_id": enc.id,
+                    "triage_number": enc.triage_number,
+                    "triage_level": enc.triage_level,
+                    "chief_complaint": enc.chief_complaint,
+                    "wait_minutes": wait_min,
+                    "sla_target_minutes": target,
+                    "sla_breached": breached,
+                }
+            )
+        return {
+            "active_count": len(items),
+            "breached_count": breached_count,
+            "items": items,
+        }
