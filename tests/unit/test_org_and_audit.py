@@ -120,3 +120,25 @@ def test_audit_service_records_and_filters_break_glass_events() -> None:
         assert len(org1_bg) == 1
         assert org1_bg[0].resource_id == "pat-99"
         assert "trauma" in (org1_bg[0].justification or "")
+
+        summary = audit.summarize_for_organization("org-1")
+        assert summary["total_events"] == 2
+        assert summary["break_glass_count"] == 1
+        assert summary["action_counts"]["PATIENT_RECORD_VIEW"] == 1
+        assert summary["action_counts"]["BREAK_GLASS_ACCESS"] == 1
+
+        chain_before = audit.compute_integrity_chain_digest("org-1")
+        assert chain_before["event_count"] == 2
+        audit.record(
+            organization_id="org-1",
+            actor_id="doc-1",
+            actor_role="doctor",
+            action="DISCHARGE_SIGNED",
+            resource_type="Encounter",
+            resource_id="enc-1",
+            outcome="denied",
+        )
+        chain_after = audit.compute_integrity_chain_digest("org-1")
+        assert chain_after["event_count"] == 3
+        assert chain_after["chain_digest"] != chain_before["chain_digest"]
+        assert audit.summarize_for_organization("org-1")["failure_count"] == 1
