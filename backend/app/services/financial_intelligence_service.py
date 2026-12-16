@@ -265,3 +265,24 @@ class FinancialIntelligenceService:
                 ]
             )
         return buf.getvalue()
+
+    def get_expense_and_budget_alerts(self, organization_id: str) -> dict:
+        """Aggregate hospital expenses by category and surface over-threshold department budgets."""
+        expenses = list(
+            self.session.scalars(
+                select(HospitalExpense).where(HospitalExpense.organization_id == organization_id)
+            ).all()
+        )
+        by_category: dict[str, float] = {}
+        for exp in expenses:
+            by_category[exp.category] = round(by_category.get(exp.category, 0.0) + float(exp.amount), 2)
+
+        variances = self.get_budget_variance(organization_id)
+        over_threshold = [v for v in variances if v["over_threshold"]]
+        return {
+            "total_expenses": round(sum(by_category.values()), 2),
+            "expenses_by_category": by_category,
+            "total_budgets": len(variances),
+            "over_threshold_count": len(over_threshold),
+            "over_threshold_budgets": over_threshold,
+        }

@@ -115,3 +115,8 @@ def test_financial_intelligence_ar_aging_budgets_claims_and_csv_export() -> None
     assert csv_res.status_code == 200
     assert "text/csv" in csv_res.headers["content-type"]
     assert "INVOICE," in csv_res.text and "EXPENSE," in csv_res.text
+
+    alerts = client.get("/api/v1/finance-intel/alerts", headers=bill_h)
+    assert alerts.status_code == 200
+    assert alerts.json()["over_threshold_count"] == 1
+    assert alerts.json()["expenses_by_category"]["consumables"] == 900.0
