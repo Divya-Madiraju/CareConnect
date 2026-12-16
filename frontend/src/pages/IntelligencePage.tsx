@@ -3,7 +3,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { apiRequest } from "../services/apiClient";
 import { useAuth } from "../stores/authStore";
-import { SectionCard, StatusBadge } from "../components/ui/Primitives";
+import { AdvisoryNotice, SectionCard, StatusBadge } from "../components/ui/Primitives";
 
 interface ModelCard {
   model_id: string;
@@ -31,6 +31,16 @@ export function IntelligencePage() {
   const modelsQuery = useQuery({
     queryKey: ["ai-models"],
     queryFn: () => apiRequest<ModelCard[]>("/ai/models", { token: accessToken }),
+    enabled: Boolean(accessToken),
+  });
+
+  const governanceAuditQuery = useQuery({
+    queryKey: ["ai-governance-audit"],
+    queryFn: () =>
+      apiRequest<{ total_models: number; compliant_models: number; all_advisory_compliant: boolean }>(
+        "/ai/governance/audit",
+        { token: accessToken }
+      ),
     enabled: Boolean(accessToken),
   });
 
@@ -67,8 +77,20 @@ export function IntelligencePage() {
             Explainable, advisory-only forecasting and administrative assistance under clinical governance
           </p>
         </div>
-        <StatusBadge variant="warning">Advisory Decision Support Only</StatusBadge>
+        <div className="flex items-center gap-2">
+          <StatusBadge variant={governanceAuditQuery.data?.all_advisory_compliant === false ? "danger" : "success"}>
+            {governanceAuditQuery.data
+              ? `${governanceAuditQuery.data.compliant_models}/${governanceAuditQuery.data.total_models} Models Compliant`
+              : "Governance Audit Active"}
+          </StatusBadge>
+          <StatusBadge variant="warning">Advisory Decision Support Only</StatusBadge>
+        </div>
       </div>
+
+      <AdvisoryNotice
+        title="Clinical Oversight Requirement"
+        message="All AI/ML forecasts, triage keyword screens, and readmission risk scores are strictly advisory and require authorized clinician review."
+      />
 
       <div className="grid gap-6 lg:grid-cols-2">
         <SectionCard title="7-Day Outpatient Demand Forecast" subtitle="Synthetic baseline operational series with 90% interval">
