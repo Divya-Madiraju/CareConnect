@@ -19,7 +19,9 @@ from backend.app.schemas.appointment import (
     DoctorProfileResponse,
     DoctorScheduleCreate,
     DoctorScheduleResponse,
+    ProviderAvailabilitySummary,
     WaitlistCreate,
+    WaitlistPromoteRequest,
     WaitlistResponse,
 )
 from backend.app.services.appointment_service import AppointmentService
@@ -174,3 +176,32 @@ def list_waitlist(
 ) -> list[WaitlistResponse]:
     entries = AppointmentService(db).list_waitlist(principal.organization_id, doctor_id=doctor_id)
     return [WaitlistResponse.model_validate(e) for e in entries]
+
+
+@router.get("/availability-matrix", response_model=list[ProviderAvailabilitySummary])
+def get_availability_matrix(
+    target_date: date = Query(...),
+    department_id: str | None = Query(default=None),
+    principal: AuthenticatedPrincipal = Depends(get_current_principal),
+    db: Session = Depends(get_db),
+) -> list[ProviderAvailabilitySummary]:
+    rows = AppointmentService(db).get_availability_matrix(
+        principal.organization_id, target_date, department_id=department_id
+    )
+    return [ProviderAvailabilitySummary.model_validate(r) for r in rows]
+
+
+@router.post("/waitlist/{waitlist_id}/promote", response_model=AppointmentResponse, status_code=status.HTTP_201_CREATED)
+def promote_waitlist_entry(
+    waitlist_id: str,
+    payload: WaitlistPromoteRequest,
+    principal: AuthenticatedPrincipal = Depends(require_permissions("appointment:write")),
+    db: Session = Depends(get_db),
+) -> AppointmentResponse:
+    appt = AppointmentService(db).promote_waitlist_entry(
+        principal,
+        waitlist_id,
+        scheduled_start=payload.scheduled_start,
+        reason=payload.reason,
+    )
+    return AppointmentResponse.model_validate(appt)

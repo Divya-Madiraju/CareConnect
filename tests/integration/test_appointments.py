@@ -158,3 +158,25 @@ def test_appointment_booking_conflict_reschedule_and_waitlist() -> None:
     cal = client.get(f"/api/v1/appointments/calendar?doctor_id={doctor['id']}", headers=doc_h)
     assert cal.status_code == 200
     assert len(cal.json()) == 2
+
+    # Multi-provider availability matrix and waitlist promotion
+    matrix = client.get("/api/v1/appointments/availability-matrix?target_date=2026-12-21", headers=doc_h)
+    assert matrix.status_code == 200
+    assert len(matrix.json()) == 1
+    assert matrix.json()[0]["available_slots"] == 3
+
+    promoted = client.post(
+        f"/api/v1/appointments/waitlist/{wl.json()['id']}/promote",
+        json={"scheduled_start": "2026-12-21T09:30:00Z"},
+        headers=doc_h,
+    )
+    assert promoted.status_code == 201
+    assert client.get("/api/v1/appointments/waitlist", headers=doc_h).json() == []
+    assert (
+        client.post(
+            f"/api/v1/appointments/waitlist/{wl.json()['id']}/promote",
+            json={"scheduled_start": "2026-12-21T10:30:00Z"},
+            headers=doc_h,
+        ).status_code
+        == 409
+    )

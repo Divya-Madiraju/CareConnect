@@ -366,3 +366,69 @@ class AppointmentService:
         if doctor_id:
             stmt = stmt.where(WaitingListEntry.doctor_id == doctor_id)
         return list(self.session.scalars(stmt.order_by(WaitingListEntry.preferred_date)).all())
+
+    def get_availability_matrix(
+        self,
+        organization_id: str,
+        target_date: date,
+        *,
+        department_id: str | None = None,
+    ) -> list[dict]:
+        """Aggregate slot availability across all accepting doctors for a target date."""
+        doctors = self.list_doctors(organization_id, department_id=department_id)
+        matrix: list[dict] = []
+        for doc in doctors:
+            if not doc.is_accepting_appointments:
+                continue
+            slots = self.get_slots_for_date(organization_id, doc.id, target_date)
+            avail = [s for s in slots if s.is_available]
+            matrix.append(
+                {
+                    "doctor_id": doc.id,
+                    "doctor_name": doc.full_name,
+                    "specialization": doc.specialization,
+                    "department_id": doc.department_id,
+                    "total_slots": len(slots),
+                    "available_slots": len(avail),
+                    "first_available_start": avail[0].start if avail else None,
+                }
+            )
+        return matrix
+
+    def promote_waitlist_entry(
+        self,
+        principal: AuthenticatedPrincipal,
+        waitlist_id: str,
+        *,
+        scheduled_start: datetime,
+        reason: str | None = None,
+    ) -> Appointment:
+        """Promote a waiting list entry into a conflict-safe booked appointment."""
+        waitlist_repo = TenantScopedRepository(WaitingListEntry, self.session)
+        entry = waitlist_repo.get_by_id(waitlist_id, principal.organization_id)
+        if entry.status != "waiting":
+            raise ValidationConflictError("Only waiting list entries with status 'waiting' can be promoted.")
+
+        appt = self.book_appointment(
+            principal,
+            AppointmentCreate(
+                patient_id=entry.patient_id,
+                doctor_id=entry.doctor_id,
+                scheduled_start=scheduled_start,
+                appointment_type="scheduled",
+                reason=reason or "Promoted from waitlist",
+                notes=entry.notes,
+            ),
+        )
+        entry.status = "booked"
+        self.session.flush()
+        self.audit.record(
+            organization_id=principal.organization_id,
+            actor_id=principal.user_id,
+            actor_role=principal.role,
+            action="WAITLIST_ENTRY_PROMOTED",
+            resource_type="WaitingListEntry",
+            resource_id=entry.id,
+            details={"appointment_id": appt.id},
+        )
+        return appt

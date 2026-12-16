@@ -118,3 +118,18 @@ class WaitlistResponse(BaseModel):
     priority: str
     status: str
     notes: str | None
+
+
+class WaitlistPromoteRequest(BaseModel):
+    scheduled_start: datetime
+    reason: str | None = "Promoted from priority waitlist"
+
+
+class ProviderAvailabilitySummary(BaseModel):
+    doctor_id: str
+    doctor_name: str
+    specialization: str
+    department_id: str
+    total_slots: int
+    available_slots: int
+    first_available_start: datetime | None
