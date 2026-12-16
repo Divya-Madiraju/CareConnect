@@ -136,3 +136,34 @@ class WorkflowAutomationEngine:
             self.executions.append(log)
             results.append(log)
         return results
+
+    def dry_run(self, *, trigger_event: str, approved_by: str | None = None) -> list[dict[str, Any]]:
+        """Evaluate which workflow rules would fire without sending notifications or recording executions."""
+        matches: list[dict[str, Any]] = []
+        for rule in self.rules.values():
+            if not rule.enabled or rule.trigger_event != trigger_event:
+                continue
+            would_block = rule.requires_human_approval and not approved_by
+            matches.append(
+                {
+                    "rule_id": rule.id,
+                    "rule_name": rule.name,
+                    "channel": rule.channel,
+                    "requires_human_approval": rule.requires_human_approval,
+                    "would_status": "pending_approval" if would_block else "executed",
+                    "phi_redacted_on_channel": rule.channel in {"sms", "email"},
+                }
+            )
+        return matches
+
+    def get_execution_summary(self) -> dict[str, Any]:
+        """Return aggregate workflow execution counts by status and rule."""
+        by_status: dict[str, int] = {}
+        for entry in self.executions:
+            by_status[entry.status] = by_status.get(entry.status, 0) + 1
+        return {
+            "total_rules": len(self.rules),
+            "enabled_rules": sum(1 for r in self.rules.values() if r.enabled),
+            "total_executions": len(self.executions),
+            "by_status": by_status,
+        }
