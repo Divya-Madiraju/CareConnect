@@ -137,3 +137,14 @@ def list_audit_events(
         limit=100,
     )
     return [AuditEventResponse.model_validate(e) for e in events]
+
+
+@router.get("/audit-events/summary")
+def get_audit_summary(
+    principal: AuthenticatedPrincipal = Depends(require_permissions("audit:read")),
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    service = AuditService(db)
+    summary = service.summarize_for_organization(principal.organization_id)
+    summary["integrity_chain"] = service.compute_integrity_chain_digest(principal.organization_id)
+    return summary
