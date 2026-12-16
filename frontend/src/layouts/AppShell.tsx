@@ -50,8 +50,12 @@ const NAV_ITEMS: NavItem[] = [
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { profile, logout } = useAuth();
+  const [navQuery, setNavQuery] = React.useState("");
   const visibleItems = NAV_ITEMS.filter(
     (item) => item.roles === "all" || (profile && item.roles.includes(profile.role))
+  );
+  const filteredItems = visibleItems.filter((item) =>
+    item.label.toLowerCase().includes(navQuery.trim().toLowerCase())
   );
 
   return (
@@ -70,7 +74,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
 
         <nav aria-label="Primary Workspace Navigation" className="flex-1 space-y-1 p-3 overflow-y-auto">
-          {visibleItems.map((item) => {
+          <div className="pb-2">
+            <input
+              type="search"
+              aria-label="Filter navigation modules"
+              placeholder="Filter modules..."
+              value={navQuery}
+              onChange={(e) => setNavQuery(e.target.value)}
+              className="w-full rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-700 placeholder:text-slate-400 focus:border-sky-400 focus:bg-white focus:outline-none"
+            />
+          </div>
+          {filteredItems.map((item) => {
             const Icon = item.icon;
             return (
               <NavLink

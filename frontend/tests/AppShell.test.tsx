@@ -1,5 +1,5 @@
 import React from "react";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { AuthProvider, useAuth } from "../src/stores/authStore";
 import { AppShell } from "../src/layouts/AppShell";
@@ -61,5 +61,19 @@ describe("CareConnect Frontend Foundation", () => {
     );
     expect(screen.getByText("Appointments")).toBeInTheDocument();
     expect(screen.queryByText("Doctor & EHR")).not.toBeInTheDocument();
+  });
+
+  it("filters visible workspace modules via quick search", () => {
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <SeededShell role="doctor" />
+        </AuthProvider>
+      </MemoryRouter>
+    );
+    const filter = screen.getByLabelText(/Filter navigation modules/i);
+    fireEvent.change(filter, { target: { value: "Pharmacy" } });
+    expect(screen.getByText("Pharmacy")).toBeInTheDocument();
+    expect(screen.queryByText("Patients")).not.toBeInTheDocument();
   });
 });
