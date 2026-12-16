@@ -82,3 +82,44 @@ export function EmptyState({
     </div>
   );
 }
+
+export function MetricCard({
+  label,
+  value,
+  hint,
+  tone = "neutral",
+}: {
+  label: string;
+  value: string | number;
+  hint?: string;
+  tone?: BadgeVariant;
+}) {
+  return (
+    <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-medium text-slate-500">{label}</span>
+        <StatusBadge variant={tone}>{tone}</StatusBadge>
+      </div>
+      <p className="mt-2 text-2xl font-semibold tracking-tight text-slate-900">{value}</p>
+      {hint && <p className="mt-1 text-[11px] text-slate-500">{hint}</p>}
+    </div>
+  );
+}
+
+export function AdvisoryNotice({
+  title,
+  message,
+}: {
+  title: string;
+  message: string;
+}) {
+  return (
+    <div
+      role="note"
+      className="rounded-lg border border-amber-200 bg-amber-50/80 px-4 py-3 text-xs text-amber-900"
+    >
+      <p className="font-semibold">{title}</p>
+      <p className="mt-0.5 text-amber-800">{message}</p>
+    </div>
+  );
+}
