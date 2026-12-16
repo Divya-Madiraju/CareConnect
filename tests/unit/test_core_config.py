@@ -5,6 +5,9 @@ from __future__ import annotations
 import json
 import logging
 
+from datetime import timedelta
+
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -12,10 +15,18 @@ from backend.app.core.config import Settings
 from backend.app.core.exceptions import (
     ClinicalSafetyError,
     ResourceNotFoundError,
+    TenantIsolationError,
     register_exception_handlers,
 )
 from backend.app.core.logging import StructuredJsonFormatter, request_id_ctx, tenant_id_ctx
 from backend.app.core.pagination import PageParams, paginate_sequence
+from backend.app.core.security import (
+    AuthenticatedPrincipal,
+    assert_same_tenant,
+    create_jwt_token,
+    inspect_token_metadata,
+    validate_password_policy,
+)
 from backend.app.middleware.request_context import InMemoryRateLimiter, RequestContextMiddleware
 
 
@@ -93,3 +104,40 @@ def test_exception_handlers_and_request_middleware() -> None:
     r4 = client.get("/api/v1/ok")
     assert r4.status_code == 429
     assert r4.json()["error"]["code"] == "RATE_LIMIT_EXCEEDED"
+
+
+def test_password_policy_and_token_diagnostics() -> None:
+    ok_weak, violations = validate_password_policy("weak pass")
+    assert ok_weak is False
+    assert len(violations) >= 4
+
+    ok_strong, violations_strong = validate_password_policy("Clinician#2026Strong!")
+    assert ok_strong is True
+    assert violations_strong == []
+
+    settings = Settings(app_env="test", secret_key="unit-test-secret-key-for-token-diagnostics")
+    token, jti, _ = create_jwt_token(
+        subject="user-1",
+        organization_id="org-1",
+        role="doctor",
+        token_type="access",
+        expires_delta=timedelta(minutes=15),
+        settings=settings,
+    )
+    meta = inspect_token_metadata(token, settings)
+    assert meta["subject"] == "user-1"
+    assert meta["organization_id"] == "org-1"
+    assert meta["jti"] == jti
+    assert int(meta["remaining_seconds"]) > 0
+
+    doctor = AuthenticatedPrincipal(
+        user_id="user-1",
+        organization_id="org-1",
+        email="doc@cc.org",
+        full_name="Dr. Unit",
+        role="doctor",
+        permissions=frozenset({"patient:read"}),
+    )
+    assert_same_tenant(doctor, "org-1")
+    with pytest.raises(TenantIsolationError):
+        assert_same_tenant(doctor, "org-2")
