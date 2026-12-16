@@ -99,6 +99,7 @@ export function RadiologyPortalPage() {
   const [modName, setModName] = useState("");
   const [modType, setModType] = useState<"XRAY" | "CT" | "MRI" | "US">("CT");
   const [modLocation, setModLocation] = useState("");
+  const [availableModalitiesOnly, setAvailableModalitiesOnly] = useState(false);
 
   const analyticsQuery = useQuery({
     queryKey: ["ris-analytics"],
@@ -322,6 +323,9 @@ export function RadiologyPortalPage() {
         <div className="rounded-lg border border-slate-200 bg-white p-3.5">
           <div className="text-xs text-slate-500">Critical Findings Pending</div>
           <div className="mt-1 text-lg font-semibold text-rose-700">{kpi?.critical_findings_pending ?? 0}</div>
+          <div className="mt-0.5 text-[11px] text-slate-500">
+            Ack Rate: {kpi?.critical_acknowledgment_rate_pct ?? 0}%
+          </div>
         </div>
         <div className="rounded-lg border border-slate-200 bg-white p-3.5">
           <div className="text-xs text-slate-500">Avg Turnaround (min)</div>
@@ -641,12 +645,28 @@ export function RadiologyPortalPage() {
         </SectionCard>
       </div>
 
-      <SectionCard title="Modality Inventory & Maintenance Control" subtitle="Blocks overlapping schedules and offline units">
+      <SectionCard
+        title="Modality Inventory & Maintenance Control"
+        subtitle="Blocks overlapping schedules and offline units"
+        action={
+          <label className="flex items-center gap-1.5 text-xs text-slate-700">
+            <input
+              type="checkbox"
+              aria-label="Available modalities only"
+              checked={availableModalitiesOnly}
+              onChange={(e) => setAvailableModalitiesOnly(e.target.checked)}
+            />
+            Available only
+          </label>
+        }
+      >
         <div className="grid gap-6 lg:grid-cols-2">
           <div>
             {modalitiesQuery.data && modalitiesQuery.data.length > 0 ? (
               <div className="space-y-2 text-xs">
-                {modalitiesQuery.data.map((m) => (
+                {modalitiesQuery.data
+                  .filter((m) => !availableModalitiesOnly || (m.is_available && m.maintenance_status === "none"))
+                  .map((m) => (
                   <div key={m.id} className="flex items-center justify-between rounded border border-slate-200 px-3 py-2">
                     <div>
                       <div className="font-medium text-slate-800">

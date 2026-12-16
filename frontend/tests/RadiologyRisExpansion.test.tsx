@@ -54,6 +54,8 @@ describe("Phase 13 Radiology RIS Expansion UI", () => {
     expect(screen.getByRole("button", { name: "Sign & Verify Final Report" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Issue Addendum" })).toBeDisabled();
     expect(screen.getByLabelText("Modality Code")).toBeInTheDocument();
+    expect(screen.getByLabelText("Available modalities only")).toBeInTheDocument();
+    expect(screen.getByText(/Ack Rate:/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Register Imaging Modality" })).toBeDisabled();
   });
 
