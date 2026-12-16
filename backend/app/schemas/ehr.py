@@ -178,3 +178,24 @@ class LongitudinalRecordResponse(BaseModel):
     conditions: list[ConditionResponse]
     vitals: list[VitalSignResponse]
     immunizations: list[ImmunizationResponse]
+
+
+class News2Response(BaseModel):
+    patient_id: str
+    vital_sign_id: str | None
+    recorded_at: datetime | None
+    total_score: int
+    risk_band: Literal["low", "low_medium", "medium", "high"]
+    parameter_scores: dict[str, int]
+    advisory_note: str
+
+
+class EncounterCompletenessResponse(BaseModel):
+    encounter_id: str
+    encounter_number: str
+    completeness_score_pct: int
+    has_vitals: bool
+    has_signed_note: bool
+    has_complete_soap_sections: bool
+    has_coded_condition: bool
+    missing_items: list[str]

@@ -131,3 +131,17 @@ def test_ehr_encounter_and_non_destructive_note_versioning() -> None:
     assert len(record["allergies"]) == 1
     assert len(record["conditions"]) == 1
     assert len(record["vitals"]) == 1
+
+    # NEWS2 advisory vitals scoring and encounter completeness audit
+    news2 = client.get(f"/api/v1/ehr/patients/{patient['id']}/news2", headers=doc_h)
+    assert news2.status_code == 200
+    assert news2.json()["total_score"] >= 1
+    assert news2.json()["risk_band"] in {"low", "low_medium", "medium", "high"}
+
+    comp = client.get(f"/api/v1/ehr/encounters/{enc_id}/completeness", headers=doc_h)
+    assert comp.status_code == 200
+    assert comp.json()["has_vitals"] is True
+    assert comp.json()["has_signed_note"] is True
+    assert comp.json()["has_coded_condition"] is True
+    assert "complete_soap_sections" in comp.json()["missing_items"]
+    assert comp.json()["completeness_score_pct"] == 75
