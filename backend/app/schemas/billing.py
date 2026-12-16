@@ -153,3 +153,22 @@ class ClaimResponse(BaseModel):
     status: str
     submission_mode: str
     rejection_reason: str | None
+
+
+class InvoiceBalanceResponse(BaseModel):
+    invoice_id: str
+    invoice_number: str
+    status: str
+    total_amount: float
+    paid_amount: float
+    refunded_amount: float
+    settled_insurance_amount: float
+    net_patient_due: float
+
+
+class ClaimsSummaryResponse(BaseModel):
+    total_claims: int
+    total_claimed_amount: float
+    total_approved_amount: float
+    by_status: dict[str, int]
+    submission_mode_notice: str

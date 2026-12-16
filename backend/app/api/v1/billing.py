@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
 from backend.app.core.security import AuthenticatedPrincipal, require_permissions
@@ -11,9 +11,11 @@ from backend.app.schemas.billing import (
     ClaimCreate,
     ClaimResponse,
     ClaimStatusUpdate,
+    ClaimsSummaryResponse,
     FinancialSummaryResponse,
     InsuranceProviderCreate,
     InsuranceProviderResponse,
+    InvoiceBalanceResponse,
     InvoiceCreate,
     InvoiceResponse,
     PatientPolicyCreate,
@@ -35,6 +37,30 @@ def create_invoice(
     db: Session = Depends(get_db),
 ) -> InvoiceResponse:
     return InvoiceResponse.model_validate(BillingService(db).create_invoice(principal, payload))
+
+
+@router.get("/invoices", response_model=list[InvoiceResponse])
+def list_invoices(
+    patient_id: str | None = Query(default=None),
+    status_filter: str | None = Query(default=None, alias="status"),
+    principal: AuthenticatedPrincipal = Depends(require_permissions("billing:read")),
+    db: Session = Depends(get_db),
+) -> list[InvoiceResponse]:
+    rows = BillingService(db).list_invoices(
+        principal.organization_id, patient_id=patient_id, status_filter=status_filter
+    )
+    return [InvoiceResponse.model_validate(r) for r in rows]
+
+
+@router.get("/invoices/{invoice_id}/balance", response_model=InvoiceBalanceResponse)
+def get_invoice_balance(
+    invoice_id: str,
+    principal: AuthenticatedPrincipal = Depends(require_permissions("billing:read")),
+    db: Session = Depends(get_db),
+) -> InvoiceBalanceResponse:
+    return InvoiceBalanceResponse.model_validate(
+        BillingService(db).get_invoice_balance(principal.organization_id, invoice_id)
+    )
 
 
 @router.post("/invoices/{invoice_id}/payments", response_model=PaymentResponse, status_code=status.HTTP_201_CREATED)
@@ -100,3 +126,11 @@ def update_claim_status(
     db: Session = Depends(get_db),
 ) -> ClaimResponse:
     return ClaimResponse.model_validate(BillingService(db).update_claim_status(principal, claim_id, payload))
+
+
+@router.get("/insurance/claims/summary", response_model=ClaimsSummaryResponse)
+def get_claims_summary(
+    principal: AuthenticatedPrincipal = Depends(require_permissions("insurance:read")),
+    db: Session = Depends(get_db),
+) -> ClaimsSummaryResponse:
+    return ClaimsSummaryResponse.model_validate(BillingService(db).get_claims_summary(principal.organization_id))
