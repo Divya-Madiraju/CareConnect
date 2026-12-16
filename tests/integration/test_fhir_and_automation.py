@@ -67,6 +67,15 @@ def test_fhir_bundle_abdm_sandbox_and_workflow_automation() -> None:
     assert abdm["certified"] is False
     assert abdm["abha_format_valid"] is True
 
+    cc_link = client.post(
+        "/api/v1/fhir/abdm/sandbox/care-context-link",
+        json={"patient_id": patient["id"], "abha_id": "12-3456-7890-1234", "care_contexts": ["OPD-Visit-2026"]},
+        headers=headers,
+    )
+    assert cc_link.status_code == 200
+    assert cc_link.json()["status"] == "linked_sandbox"
+    assert cc_link.json()["patient_mrn"] == patient["mrn"]
+
     # Sensitive SMS channel redacts raw clinical details
     wf = client.post(
         "/api/v1/automation/trigger",

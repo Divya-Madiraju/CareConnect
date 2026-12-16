@@ -242,3 +242,23 @@ class AbdmSandboxAdapter:
             "purpose": purpose,
             "status": "sandbox_consent_requested",
         }
+
+    @classmethod
+    def link_care_context_preview(
+        cls,
+        *,
+        patient_mrn: str,
+        abha_id: str,
+        care_contexts: list[str],
+    ) -> dict[str, Any]:
+        """Simulate ABDM HIP care-context linking payload with explicit sandbox boundary notice."""
+        valid = cls.validate_abha_format(abha_id)
+        return {
+            "mode": cls.mode,
+            "certified": False,
+            "patient_mrn": patient_mrn,
+            "abha_id": abha_id,
+            "abha_format_valid": valid,
+            "care_contexts": care_contexts,
+            "status": "linked_sandbox" if valid and len(care_contexts) > 0 else "validation_failed",
+        }
