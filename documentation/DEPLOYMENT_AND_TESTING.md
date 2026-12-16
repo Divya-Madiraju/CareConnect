@@ -52,8 +52,10 @@ If `docker compose` fails to connect to `//./pipe/dockerDesktopLinuxEngine`:
   ```
   *(Note: On Python 3.14 Windows, gevent-based Locust CLI runners may terminate prematurely; use `scripts/benchmark_load.py` with `httpx` + `ThreadPoolExecutor` for deterministic latency/throughput benchmarking.)*
 - **First-party LOC audit**: `python scripts/count_loc.py` (excludes `node_modules`, `.venv`, build outputs, and datasets).
+- **Offline OpenAPI export & repository hygiene check**: `python scripts/export_openapi.py` (validates core platform entrypoints and checks for stray SQLite artifacts).
 
-## 4. Backup & Recovery (PostgreSQL)
+## 4. Backup & Recovery (PostgreSQL & SQLite Verification)
 - Logical backup: `pg_dump -Fc -U careconnect careconnect > careconnect_backup.dump`
 - Restore: `pg_restore -d careconnect --clean --if-exists careconnect_backup.dump`
-- Verify restoration by hitting `/api/v1/health/ready` and checking `audit_events` row integrity.
+- Local SQLite hot backup & table-count manifest verification: `scripts/backup_restore_verify.py` (`backup_sqlite_database`, `verify_backup_manifest`, `restore_and_verify_sqlite`).
+- Verify restoration by hitting `/api/v1/health/ready`, `/api/v1/health/db`, `/api/v1/health/telemetry`, and `/api/v1/organizations/audit-events/summary`.
