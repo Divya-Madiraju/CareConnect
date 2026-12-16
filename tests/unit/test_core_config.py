@@ -141,3 +141,22 @@ def test_password_policy_and_token_diagnostics() -> None:
     assert_same_tenant(doctor, "org-1")
     with pytest.raises(TenantIsolationError):
         assert_same_tenant(doctor, "org-2")
+
+
+def test_middleware_security_headers_and_slow_request_threshold(caplog: pytest.LogCaptureFixture) -> None:
+    app = FastAPI()
+    middleware = RequestContextMiddleware(app, rate_limiter=InMemoryRateLimiter(max_requests=10, window_seconds=60), slow_request_ms=0.0)
+
+    @app.get("/api/v1/ping")
+    def ping_route() -> dict[str, bool]:
+        return {"pong": True}
+
+    client = TestClient(middleware)
+    with caplog.at_level(logging.WARNING):
+        res = client.get("/api/v1/ping", headers={"X-Request-ID": "req-slow-check"})
+    assert res.status_code == 200
+    assert res.headers["Permissions-Policy"] == "geolocation=(), payment=(), usb=()"
+    assert res.headers["X-Permitted-Cross-Domain-Policies"] == "none"
+    assert res.headers["X-Request-ID"] == "req-slow-check"
+    assert middleware.slow_requests_logged == 1
+    assert any("Slow HTTP request detected" in rec.message for rec in caplog.records)
