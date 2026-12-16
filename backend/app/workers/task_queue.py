@@ -110,10 +110,30 @@ class TaskQueueService:
         except Exception as exc:
             job["last_error"] = str(exc)
             if job["attempts"] <= job["max_retries"]:
+                job["next_retry_delay_seconds"] = self.compute_retry_backoff_seconds(job["attempts"])
                 self._push_raw(self.QUEUE_KEY, json.dumps(job))
                 return {"status": "requeued", "job": job}
             self._push_raw(self.DLQ_KEY, json.dumps(job))
             return {"status": "dead_letter", "job": job}
+
+    @staticmethod
+    def compute_retry_backoff_seconds(
+        attempts: int,
+        *,
+        base_seconds: float = 2.0,
+        max_seconds: float = 300.0,
+    ) -> float:
+        """Compute bounded exponential retry backoff delay in seconds."""
+        exponent = max(0, attempts - 1)
+        return float(min(max_seconds, base_seconds * (2**exponent)))
+
+    def pending_count(self) -> int:
+        if self._client is not None:
+            try:
+                return int(self._client.llen(self.QUEUE_KEY))
+            except Exception:
+                pass
+        return len(self._mem_queue)
 
     def dead_letter_count(self) -> int:
         if self._client is not None:
@@ -122,3 +142,22 @@ class TaskQueueService:
             except Exception:
                 pass
         return len(self._mem_dlq)
+
+    def queue_health(self) -> dict[str, Any]:
+        """Return queue depth, dead-letter count, and registered worker handlers."""
+        return {
+            "backend_mode": "redis" if self._client is not None else "memory_fallback",
+            "pending_count": self.pending_count(),
+            "dead_letter_count": self.dead_letter_count(),
+            "registered_handlers": sorted(self._handlers.keys()),
+        }
+
+    def drain_pending(self, max_jobs: int = 50) -> list[dict[str, Any]]:
+        """Process up to max_jobs currently queued items and return outcomes."""
+        outcomes: list[dict[str, Any]] = []
+        for _ in range(max_jobs):
+            outcome = self.process_next()
+            if outcome is None:
+                break
+            outcomes.append(outcome)
+        return outcomes
