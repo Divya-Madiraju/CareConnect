@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { AuthProvider, useAuth } from "../src/stores/authStore";
-import { LabPortalPage } from "../src/pages/LabAndPharmacyPages";
+import { LabPortalPage, PharmacyPortalPage } from "../src/pages/LabAndPharmacyPages";
 import type { UserRole } from "../src/types/auth";
 
 function LabHarness({ role }: { role: UserRole }) {
@@ -52,5 +52,20 @@ describe("Phase 13 LIMS Expansion UI", () => {
     expect(screen.getByLabelText("Sample ID to Reject")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Record QC Run" })).toBeDisabled();
     expect(screen.getByRole("button", { name: /Reject Specimen/i })).toBeDisabled();
+  });
+
+  it("renders PharmacyPortalPage inventory risk cards and low-stock reorder alerts", () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <AuthProvider>
+          <MemoryRouter>
+            <PharmacyPortalPage />
+          </MemoryRouter>
+        </AuthProvider>
+      </QueryClientProvider>
+    );
+    expect(screen.getByText("Formulary SKUs")).toBeInTheDocument();
+    expect(screen.getByText("Low-Stock Reorder Alerts")).toBeInTheDocument();
   });
 });

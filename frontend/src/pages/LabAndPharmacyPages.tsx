@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiRequest, ApiClientError } from "../services/apiClient";
 import { useAuth } from "../stores/authStore";
-import { EmptyState, SectionCard, StatusBadge } from "../components/ui/Primitives";
+import { EmptyState, MetricCard, SectionCard, StatusBadge } from "../components/ui/Primitives";
 
 interface LabReportItem {
   id: string;
@@ -689,6 +689,28 @@ export function PharmacyPortalPage() {
   const [quantity, setQuantity] = useState("10");
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
+  const inventorySummaryQuery = useQuery({
+    queryKey: ["pharmacy-inventory-summary"],
+    queryFn: () =>
+      apiRequest<{
+        total_skus: number;
+        total_unexpired_units: number;
+        expired_units_at_risk: number;
+        low_stock_sku_count: number;
+      }>("/pharmacy/inventory/summary?within_days=30", { token: accessToken }),
+    enabled: Boolean(accessToken),
+  });
+
+  const lowStockQuery = useQuery({
+    queryKey: ["pharmacy-low-stock"],
+    queryFn: () =>
+      apiRequest<Array<{ medicine_id: string; sku: string; brand_name: string; unexpired_quantity: number; deficit: number }>>(
+        "/pharmacy/inventory/low-stock",
+        { token: accessToken }
+      ),
+    enabled: Boolean(accessToken),
+  });
+
   const expiringQuery = useQuery({
     queryKey: ["expiring-batches"],
     queryFn: () =>
@@ -721,6 +743,25 @@ export function PharmacyPortalPage() {
         <p className="text-xs text-slate-500">
           Verified-prescription dispensing with First-Expired-First-Out batch selection and expiry alerts
         </p>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <MetricCard label="Formulary SKUs" value={inventorySummaryQuery.data?.total_skus ?? 0} tone="info" />
+        <MetricCard
+          label="Unexpired Units"
+          value={inventorySummaryQuery.data?.total_unexpired_units ?? 0}
+          tone="success"
+        />
+        <MetricCard
+          label="Low-Stock SKUs"
+          value={inventorySummaryQuery.data?.low_stock_sku_count ?? 0}
+          tone={(inventorySummaryQuery.data?.low_stock_sku_count ?? 0) > 0 ? "warning" : "success"}
+        />
+        <MetricCard
+          label="Expired Units at Risk"
+          value={inventorySummaryQuery.data?.expired_units_at_risk ?? 0}
+          tone={(inventorySummaryQuery.data?.expired_units_at_risk ?? 0) > 0 ? "danger" : "neutral"}
+        />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
@@ -784,6 +825,21 @@ export function PharmacyPortalPage() {
           )}
         </SectionCard>
       </div>
+
+      <SectionCard title="Low-Stock Reorder Alerts">
+        {!lowStockQuery.data || lowStockQuery.data.length === 0 ? (
+          <EmptyState title="Stock levels healthy" description="Medicines below reorder level will appear here." />
+        ) : (
+          <ul className="space-y-2 text-xs">
+            {lowStockQuery.data.map((item) => (
+              <li key={item.medicine_id} className="flex items-center justify-between rounded border border-rose-200 bg-rose-50/60 px-3 py-2">
+                <span className="font-medium">{item.brand_name} ({item.sku})</span>
+                <span>Available {item.unexpired_quantity} &middot; Deficit {item.deficit}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </SectionCard>
     </div>
   );
 }
