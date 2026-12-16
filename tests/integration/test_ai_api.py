@@ -48,6 +48,15 @@ def test_ai_endpoints_governance_and_predictions() -> None:
     assert readm.status_code == 200
     assert "feature_contributions" in readm.json()
 
+    interv = client.post(
+        "/api/v1/ai/readmission-interventions",
+        json={"prior_admissions_12m": 2, "length_of_stay_days": 8, "comorbidity_count": 3, "ed_visits_6m": 2, "follow_up_scheduled": False},
+        headers=headers,
+    )
+    assert interv.status_code == 200
+    assert interv.json()["requires_clinician_signoff"] is True
+    assert len(interv.json()["recommended_follow_up_actions"]) >= 3
+
     chat = client.post("/api/v1/ai/chatbot", json={"text": "What are visiting hours?"}, headers=headers)
     assert chat.status_code == 200
     assert chat.json()["intent"] == "visiting_hours"

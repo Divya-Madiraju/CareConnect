@@ -145,6 +145,14 @@ def score_readmission_risk(
     return _readmission_model.score(**payload.model_dump())
 
 
+@router.post("/readmission-interventions")
+def suggest_readmission_interventions(
+    payload: ReadmissionRiskRequest,
+    _principal: AuthenticatedPrincipal = Depends(get_current_principal),
+) -> dict:
+    return _readmission_model.suggest_interventions(**payload.model_dump())
+
+
 @router.post("/demand-forecast")
 def forecast_demand(
     payload: DemandForecastRequest,

@@ -96,3 +96,38 @@ class ReadmissionRiskModel:
             "feature_contributions": contribs,
             "advisory_disclaimer": "Research/decision-support estimate only; must not determine discharge eligibility.",
         }
+
+    def suggest_interventions(
+        self,
+        *,
+        prior_admissions_12m: int,
+        length_of_stay_days: float,
+        comorbidity_count: int,
+        ed_visits_6m: int,
+        follow_up_scheduled: bool,
+    ) -> dict[str, Any]:
+        """Generate advisory transitional-care follow-up recommendations paired with risk drivers."""
+        assessment = self.score(
+            prior_admissions_12m=prior_admissions_12m,
+            length_of_stay_days=length_of_stay_days,
+            comorbidity_count=comorbidity_count,
+            ed_visits_6m=ed_visits_6m,
+            follow_up_scheduled=follow_up_scheduled,
+        )
+        interventions: list[str] = []
+        if not follow_up_scheduled:
+            interventions.append("Schedule outpatient follow-up within 7 days of discharge.")
+        if prior_admissions_12m >= 2 or ed_visits_6m >= 2:
+            interventions.append("Assign care-coordinator phone check-in within 48 hours.")
+        if comorbidity_count >= 3:
+            interventions.append("Conduct pharmacist medication reconciliation prior to discharge.")
+        if length_of_stay_days >= 7.0:
+            interventions.append("Provide structured discharge education & red-flag return instructions.")
+        if not interventions:
+            interventions.append("Standard discharge summary and routine follow-up instructions.")
+
+        return {
+            **assessment,
+            "recommended_follow_up_actions": interventions,
+            "requires_clinician_signoff": True,
+        }
