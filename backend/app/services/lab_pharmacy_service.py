@@ -754,6 +754,8 @@ class PharmacyService:
     def __init__(self, session: Session) -> None:
         self.session = session
         self.med_repo = TenantScopedRepository(MedicineInventoryItem, session)
+        self.batch_repo = TenantScopedRepository(MedicineBatch, session)
+        self.dispense_repo = TenantScopedRepository(PharmacyDispenseRecord, session)
         self.rx_repo = TenantScopedRepository(Prescription, session)
         self.audit = AuditService(session)
 
@@ -835,3 +837,113 @@ class PharmacyService:
             details={"prescription_id": rx.id, "batch_id": batch.id, "qty": payload.quantity},
         )
         return dispense
+
+    def list_medicines(self, organization_id: str) -> list[MedicineInventoryItem]:
+        """List active pharmacy formulary medicines ordered by generic name."""
+        return list(
+            self.session.scalars(
+                select(MedicineInventoryItem)
+                .where(
+                    MedicineInventoryItem.organization_id == organization_id,
+                    MedicineInventoryItem.is_deleted.is_(False),
+                )
+                .order_by(MedicineInventoryItem.generic_name, MedicineInventoryItem.sku)
+            ).all()
+        )
+
+    def list_low_stock_medicines(self, organization_id: str) -> list[dict]:
+        """Return medicines whose unexpired available stock is at or below reorder_level."""
+        today = date.today()
+        medicines = self.list_medicines(organization_id)
+        batches = list(
+            self.session.scalars(
+                select(MedicineBatch).where(
+                    MedicineBatch.organization_id == organization_id,
+                    MedicineBatch.expiry_date >= today,
+                    MedicineBatch.quantity_available > 0,
+                )
+            ).all()
+        )
+        qty_by_med: dict[str, int] = {}
+        for batch in batches:
+            qty_by_med[batch.medicine_id] = qty_by_med.get(batch.medicine_id, 0) + batch.quantity_available
+
+        low_stock: list[dict] = []
+        for med in medicines:
+            available = qty_by_med.get(med.id, 0)
+            if available <= med.reorder_level:
+                low_stock.append(
+                    {
+                        "medicine_id": med.id,
+                        "sku": med.sku,
+                        "brand_name": med.brand_name,
+                        "generic_name": med.generic_name,
+                        "reorder_level": med.reorder_level,
+                        "unexpired_quantity": available,
+                        "deficit": max(0, med.reorder_level - available),
+                    }
+                )
+        return low_stock
+
+    def get_inventory_summary(self, organization_id: str, *, within_days: int = 30) -> dict:
+        """Aggregate unexpired stock, expired-at-risk stock, expiring batches, and low-stock SKUs."""
+        today = date.today()
+        medicines = self.list_medicines(organization_id)
+        batches = list(
+            self.session.scalars(
+                select(MedicineBatch).where(
+                    MedicineBatch.organization_id == organization_id,
+                    MedicineBatch.quantity_available > 0,
+                )
+            ).all()
+        )
+        unexpired_total = sum(b.quantity_available for b in batches if b.expiry_date >= today)
+        expired_total = sum(b.quantity_available for b in batches if b.expiry_date < today)
+        expiring_soon = self.list_expiring_batches(organization_id, within_days=within_days)
+        low_stock = self.list_low_stock_medicines(organization_id)
+        return {
+            "total_skus": len(medicines),
+            "total_unexpired_units": unexpired_total,
+            "expired_units_at_risk": expired_total,
+            "expiring_soon_batch_count": len(expiring_soon),
+            "low_stock_sku_count": len(low_stock),
+            "within_days": within_days,
+        }
+
+    def return_dispense(
+        self,
+        principal: AuthenticatedPrincipal,
+        dispense_id: str,
+        *,
+        reason: str,
+    ) -> PharmacyDispenseRecord:
+        """Process a pharmacy dispense return, restocking only unexpired batches."""
+        record = self.dispense_repo.get_by_id(dispense_id, principal.organization_id)
+        if record.is_returned:
+            raise ValidationConflictError("Dispense record has already been returned.")
+
+        batch = self.batch_repo.get_by_id(record.batch_id, principal.organization_id)
+        restocked = False
+        if batch.expiry_date >= date.today():
+            batch.quantity_available += record.quantity_dispensed
+            restocked = True
+
+        record.is_returned = True
+        self.session.flush()
+        self.session.refresh(record)
+        self.audit.record(
+            organization_id=principal.organization_id,
+            actor_id=principal.user_id,
+            actor_role=principal.role,
+            action="PHARMACY_DISPENSE_RETURNED",
+            resource_type="PharmacyDispenseRecord",
+            resource_id=record.id,
+            details={
+                "dispense_number": record.dispense_number,
+                "batch_id": batch.id,
+                "quantity": record.quantity_dispensed,
+                "restocked_to_inventory": restocked,
+                "reason": reason,
+            },
+        )
+        return record
