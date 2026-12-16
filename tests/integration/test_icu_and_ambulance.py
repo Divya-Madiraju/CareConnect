@@ -94,3 +94,13 @@ def test_icu_ventilator_flowsheet_and_ambulance_handover() -> None:
     assert handover.status_code == 200
     assert handover.json()["handover_ed_encounter_id"] is not None
     assert len(client.get("/api/v1/critical-care/ambulances/available", headers=nurse_h).json()) == 1
+
+    icu_sum = client.get(f"/api/v1/critical-care/icu/stays/{stay_id}/summary", headers=doc_h)
+    assert icu_sum.status_code == 200
+    assert icu_sum.json()["latest_weaning_candidate"] is True
+    assert icu_sum.json()["cumulative_net_balance_ml"] == 300.0
+
+    fleet = client.get("/api/v1/critical-care/ambulances/telemetry", headers=nurse_h)
+    assert fleet.status_code == 200
+    assert fleet.json()["total_units"] == 1
+    assert fleet.json()["completed_missions"] == 1

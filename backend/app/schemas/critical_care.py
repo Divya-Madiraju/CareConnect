@@ -118,3 +118,24 @@ class AmbulanceDispatchResponse(BaseModel):
     chief_complaint: str
     handover_ed_encounter_id: str | None
     status: str
+
+
+class IcuStayClinicalSummaryResponse(BaseModel):
+    icu_stay_id: str
+    icu_stay_number: str
+    acuity_level: str
+    ventilator_dependent: bool
+    latest_weaning_candidate: bool | None
+    latest_fio2_percent: float | None
+    latest_net_balance_ml: float | None
+    cumulative_net_balance_ml: float
+    flowsheet_entry_count: int
+
+
+class AmbulanceFleetTelemetryResponse(BaseModel):
+    total_units: int
+    available_units: int
+    dispatched_units: int
+    active_missions: int
+    completed_missions: int
+    average_eta_minutes: float | None

@@ -13,10 +13,12 @@ from backend.app.schemas.critical_care import (
     AmbulanceCreate,
     AmbulanceDispatchCreate,
     AmbulanceDispatchResponse,
+    AmbulanceFleetTelemetryResponse,
     AmbulanceHandoverRequest,
     AmbulanceResponse,
     IcuFlowsheetCreate,
     IcuFlowsheetResponse,
+    IcuStayClinicalSummaryResponse,
     IcuStayCreate,
     IcuStayResponse,
     VentilatorObservationCreate,
@@ -84,6 +86,17 @@ def stepdown_icu(
     return IcuStayResponse.model_validate(CriticalCareService(db).stepdown_icu(principal, icu_stay_id))
 
 
+@router.get("/icu/stays/{icu_stay_id}/summary", response_model=IcuStayClinicalSummaryResponse)
+def get_icu_stay_summary(
+    icu_stay_id: str,
+    principal: AuthenticatedPrincipal = Depends(require_permissions("ehr:read")),
+    db: Session = Depends(get_db),
+) -> IcuStayClinicalSummaryResponse:
+    return IcuStayClinicalSummaryResponse.model_validate(
+        CriticalCareService(db).get_icu_stay_summary(principal.organization_id, icu_stay_id)
+    )
+
+
 @router.post("/ambulances", response_model=AmbulanceResponse, status_code=status.HTTP_201_CREATED)
 def register_ambulance(
     payload: AmbulanceCreate,
@@ -120,4 +133,14 @@ def complete_handover(
 ) -> AmbulanceDispatchResponse:
     return AmbulanceDispatchResponse.model_validate(
         CriticalCareService(db).complete_handover(principal, dispatch_id, payload)
+    )
+
+
+@router.get("/ambulances/telemetry", response_model=AmbulanceFleetTelemetryResponse)
+def get_ambulance_fleet_telemetry(
+    principal: AuthenticatedPrincipal = Depends(require_permissions("emergency:triage")),
+    db: Session = Depends(get_db),
+) -> AmbulanceFleetTelemetryResponse:
+    return AmbulanceFleetTelemetryResponse.model_validate(
+        CriticalCareService(db).get_ambulance_fleet_telemetry(principal.organization_id)
     )
