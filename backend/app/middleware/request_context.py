@@ -11,7 +11,9 @@ from starlette.datastructures import Headers, MutableHeaders
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from backend.app.core.logging import request_id_ctx
+from backend.app.core.logging import get_logger, request_id_ctx
+
+logger = get_logger("middleware")
 
 
 class InMemoryRateLimiter:
@@ -39,9 +41,17 @@ class InMemoryRateLimiter:
 class RequestContextMiddleware:
     """Pure ASGI middleware injecting request IDs, timing, security headers, and rate limits."""
 
-    def __init__(self, app: ASGIApp, *, rate_limiter: InMemoryRateLimiter | None = None) -> None:
+    def __init__(
+        self,
+        app: ASGIApp,
+        *,
+        rate_limiter: InMemoryRateLimiter | None = None,
+        slow_request_ms: float = 500.0,
+    ) -> None:
         self.app = app
         self.rate_limiter = rate_limiter
+        self.slow_request_ms = slow_request_ms
+        self.slow_requests_logged = 0
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
@@ -76,6 +86,7 @@ class RequestContextMiddleware:
                     return
 
             path = scope.get("path", "")
+            method = scope.get("method", "GET")
 
             async def send_with_headers(message: Message) -> None:
                 if message["type"] == "http.response.start":
@@ -86,6 +97,17 @@ class RequestContextMiddleware:
                     resp_headers["X-Content-Type-Options"] = "nosniff"
                     resp_headers["X-Frame-Options"] = "DENY"
                     resp_headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+                    resp_headers["Permissions-Policy"] = "geolocation=(), payment=(), usb=()"
+                    resp_headers["X-Permitted-Cross-Domain-Policies"] = "none"
+                    if elapsed_ms >= self.slow_request_ms:
+                        self.slow_requests_logged += 1
+                        logger.warning(
+                            "Slow HTTP request detected method=%s path=%s elapsed_ms=%.2f threshold_ms=%.2f",
+                            method,
+                            path,
+                            elapsed_ms,
+                            self.slow_request_ms,
+                        )
                     if path.startswith("/api/"):
                         resp_headers["Cache-Control"] = "no-store"
                     if remaining >= 0:
