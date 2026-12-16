@@ -19,8 +19,13 @@
 | `billing_staff` | `billing:read/write/refund`, `insurance:read/write` | Cannot read unrestricted clinical EHR charts (`403`) |
 | `hospital_admin` | `org:*`, `staff:*`, `bed:*`, `audit:read`, `analytics:read` | Scoped to own organization |
 
-## 3. Emergency Break-Glass Access
-Clinicians with `break_glass:request` can obtain time-limited emergency access (`POST /api/v1/auth/break-glass`) by supplying an explicit clinical justification. Every grant writes an immutable `AuditEvent` (`is_break_glass=True`) visible to administrators for post-access review.
+## 3. Emergency Break-Glass Access & Audit Integrity
+Clinicians with `break_glass:request` can obtain time-limited emergency access (`POST /api/v1/auth/break-glass`) by supplying an explicit clinical justification. Every grant writes an immutable `AuditEvent` (`is_break_glass=True`) visible to administrators for post-access review. Administrators can query tenant action summaries and deterministic SHA-256 chain digests via `GET /api/v1/organizations/audit-events/summary`.
 
-## 4. Regulatory & Compliance Notice
+## 4. Phase 17 Platform Hardening Controls
+- **Password Policy & Token Diagnostics**: `validate_password_policy()` enforces enterprise complexity rules (minimum length, upper/lower/digit/symbol checks, whitespace rejection), while `inspect_token_metadata()` exposes non-sensitive JWT expiration diagnostics.
+- **HTTP Transport & Middleware Hardening**: `RequestContextMiddleware` emits `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, `X-Permitted-Cross-Domain-Policies: none`, `Cache-Control: no-store` on `/api/*`, correlation IDs (`X-Request-ID`), sliding-window rate limits, and slow-request warning logs (`slow_request_ms`).
+- **Automated Verification**: `tests/security/test_security_and_isolation.py` exercises SQLi resistance, lockout thresholds, forged JWT rejection, RBAC denials, cross-tenant `403` isolation, and isolated audit chain verification.
+
+## 5. Regulatory & Compliance Notice
 CareConnect implements privacy-by-design controls (audit trails, consent records, channel PHI redaction, tenant isolation). **No regulatory certification (HIPAA, India DPDP Act, GDPR, or ABDM production accreditation) is claimed**; production operators must complete deployment-specific legal, infrastructure encryption, and compliance audits.

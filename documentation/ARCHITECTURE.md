@@ -13,7 +13,9 @@ CareConnect is a multi-tenant healthcare management and hospital intelligence pl
 - **Laboratory & Pharmacy (`lab_pharmacy.py`)**: LIMS sample collection, draft vs verified/released isolation, critical value escalation, and FEFO (First Expired, First Out) pharmacy dispensing.
 - **Billing & Insurance (`billing.py`)**: Itemized invoices, tax/discounts, partial/full payments, refunds, financial summary reporting, and sandbox insurance claim lifecycle.
 - **Enterprise Clinical Modules (`enterprise.py`)**: Telemedicine (explicit consent gate), Blood Bank (mandatory compatibility verification), Radiology imaging orders/reports, Operating Theatre conflict-checked surgery scheduling, Medical Equipment, and Quality Safety Incidents.
-- **Interoperability & Automation (`modules/`)**: HL7 FHIR R4 resource mappers and `$everything` bundle export, ABDM/ABHA sandbox adapter, PHI-redacting notification adapters, and approval-gated workflow automation.
+- **Interoperability & Automation (`modules/`)**: HL7 FHIR R4 resource mappers, `DiagnosticReport`/`Immunization` `$everything` bundle export, `Bundle/$validate`, ABDM/ABHA sandbox linking previews, PHI-redacting notification adapters, and dry-run/approval-gated workflow automation.
+- **Clinical AI, Command Center & Governance (`ai_engine/`, `command_center`, `financial_intelligence`, `assets`)**: Advisory ML models (triage red-flag screening, readmission intervention suggestions, batch anomaly/drift alerts, governance model card validation), executive scorecards, financial alerts, and medical asset calibration monitoring.
+- **Resilience, Caching, Workers & Observability (`core/cache.py`, `workers/task_queue.py`, `middleware/`, `api/v1/health.py`)**: Tenant-prefixed cache key builder (`build_scoped_key`) with hit/miss telemetry, exponential retry backoff and dead-letter queue diagnostics, slow-request ASGI middleware logging, and `/api/v1/health/db` + `/api/v1/health/telemetry` probes.
 
 ## 3. Core Entity-Relationship Diagram
 
