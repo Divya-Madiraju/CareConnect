@@ -75,6 +75,19 @@ def test_enterprise_clinical_modules_workflows() -> None:
     assert client.post(f"/api/v1/enterprise/blood-bank/units/{unit['id']}/issue", json={"patient_id": patient["id"], "compatibility_verified": False}, headers=lab_h).status_code == 422
     assert client.post(f"/api/v1/enterprise/blood-bank/units/{unit['id']}/issue", json={"patient_id": patient["id"], "compatibility_verified": True}, headers=lab_h).json()["status"] == "issued"
 
+    # Second O- unit should be compatible with A+ recipient
+    client.post(
+        "/api/v1/enterprise/blood-bank/units",
+        json={"blood_group": "O-", "component_type": "packed_rbc", "collected_on": str(date.today()), "expires_on": str(date.today() + timedelta(days=5)), "storage_location": "Fridge-A1"},
+        headers=lab_h,
+    )
+    compat = client.get("/api/v1/enterprise/blood-bank/compatibility-check?recipient_group=A%2B&component_type=packed_rbc", headers=lab_h)
+    assert compat.status_code == 200
+    assert compat.json()["available_unit_count"] == 1
+    inv_sum = client.get("/api/v1/enterprise/blood-bank/inventory-summary?within_days=7", headers=lab_h).json()
+    assert inv_sum["available_by_group"]["O-"] == 1
+    assert inv_sum["expiring_soon_count"] == 1
+
     # Radiology & Surgery OT conflict check
     rad = client.post("/api/v1/enterprise/radiology/orders", json={"patient_id": patient["id"], "modality": "CT", "body_part": "Chest", "clinical_indication": "Evaluate cough"}, headers=doc_h).json()
     assert client.post(f"/api/v1/enterprise/radiology/orders/{rad['id']}/verify-report", json={"report_findings": "No acute pulmonary infiltrate."}, headers=doc_h).json()["status"] == "verified"

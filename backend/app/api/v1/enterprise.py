@@ -6,7 +6,7 @@ import uuid
 from datetime import date, datetime, timezone
 from typing import Literal
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -192,6 +192,78 @@ def issue_blood_unit(
     unit.issued_to_patient_id = payload.patient_id
     db.flush()
     return BloodUnitResponse.model_validate(unit)
+
+
+RBC_COMPATIBLE_DONORS: dict[str, list[str]] = {
+    "O-": ["O-"],
+    "O+": ["O-", "O+"],
+    "A-": ["O-", "A-"],
+    "A+": ["O-", "O+", "A-", "A+"],
+    "B-": ["O-", "B-"],
+    "B+": ["O-", "O+", "B-", "B+"],
+    "AB-": ["O-", "A-", "B-", "AB-"],
+    "AB+": ["O-", "O+", "A-", "A+", "B-", "B+", "AB-", "AB+"],
+}
+
+
+@router.get("/blood-bank/compatibility-check")
+def check_compatible_blood_units(
+    recipient_group: Literal["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"] = Query(...),
+    component_type: Literal["packed_rbc", "plasma", "platelets", "whole_blood"] = Query(default="packed_rbc"),
+    principal: AuthenticatedPrincipal = Depends(require_permissions("lab:read")),
+    db: Session = Depends(get_db),
+) -> dict:
+    """List available unexpired blood units compatible with the recipient ABO/Rh blood group."""
+    compatible_groups = RBC_COMPATIBLE_DONORS[recipient_group]
+    today = date.today()
+    units = list(
+        db.scalars(
+            select(BloodUnit).where(
+                BloodUnit.organization_id == principal.organization_id,
+                BloodUnit.status == "available",
+                BloodUnit.component_type == component_type,
+                BloodUnit.expires_on >= today,
+                BloodUnit.blood_group.in_(compatible_groups),
+            )
+        ).all()
+    )
+    return {
+        "recipient_group": recipient_group,
+        "component_type": component_type,
+        "compatible_donor_groups": compatible_groups,
+        "available_unit_count": len(units),
+        "units": [BloodUnitResponse.model_validate(u) for u in units],
+    }
+
+
+@router.get("/blood-bank/inventory-summary")
+def get_blood_bank_inventory_summary(
+    within_days: int = Query(default=7, ge=1, le=90),
+    principal: AuthenticatedPrincipal = Depends(require_permissions("lab:read")),
+    db: Session = Depends(get_db),
+) -> dict:
+    today = date.today()
+    units = list(
+        db.scalars(
+            select(BloodUnit).where(BloodUnit.organization_id == principal.organization_id)
+        ).all()
+    )
+    by_group: dict[str, int] = {}
+    expiring_soon = 0
+    expired_available = 0
+    for u in units:
+        if u.status == "available" and u.expires_on >= today:
+            by_group[u.blood_group] = by_group.get(u.blood_group, 0) + 1
+            if (u.expires_on - today).days <= within_days:
+                expiring_soon += 1
+        elif u.status == "available" and u.expires_on < today:
+            expired_available += 1
+    return {
+        "total_units": len(units),
+        "available_by_group": by_group,
+        "expiring_soon_count": expiring_soon,
+        "expired_available_count": expired_available,
+    }
 
 
 @router.post("/radiology/orders", response_model=ImagingOrderResponse, status_code=status.HTTP_201_CREATED)
