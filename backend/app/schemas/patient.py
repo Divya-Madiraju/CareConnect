@@ -100,6 +100,21 @@ class DuplicateCandidate(BaseModel):
     match_reason: str
 
 
+class ScoredDuplicateCandidate(DuplicateCandidate):
+    confidence_score: float
+    risk_level: Literal["low", "moderate", "high"]
+
+
+class PatientConsentSummaryResponse(BaseModel):
+    patient_id: str
+    total_records: int
+    active_count: int
+    revoked_count: int
+    expired_count: int
+    expiring_soon_count: int
+    active_consent_types: list[str]
+
+
 class PatientResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

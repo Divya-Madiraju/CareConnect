@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from difflib import SequenceMatcher
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
@@ -22,11 +23,13 @@ from backend.app.schemas.patient import (
     DuplicateCheckRequest,
     EmergencyContactCreate,
     PatientConsentCreate,
+    PatientConsentSummaryResponse,
     PatientCreate,
     PatientDetailResponse,
     PatientExportBundle,
     PatientResponse,
     PatientUpdate,
+    ScoredDuplicateCandidate,
 )
 from backend.app.services.audit_service import AuditService
 
@@ -280,4 +283,108 @@ class PatientService:
             organization_id=principal.organization_id,
             exported_by=principal.user_id,
             patient=PatientDetailResponse.model_validate(patient),
+        )
+
+    def score_duplicates(
+        self,
+        organization_id: str,
+        payload: DuplicateCheckRequest,
+        *,
+        min_score: float = 0.45,
+    ) -> list[ScoredDuplicateCandidate]:
+        """Score potential duplicate patients using weighted fuzzy name, DOB, phone, and email signals."""
+        candidates = self.session.scalars(
+            select(Patient).where(
+                Patient.organization_id == organization_id,
+                Patient.is_deleted.is_(False),
+            )
+        ).all()
+
+        target_name = f"{payload.first_name.strip()} {payload.last_name.strip()}".lower()
+        scored: list[ScoredDuplicateCandidate] = []
+        for pat in candidates:
+            full_name = f"{pat.first_name.strip()} {pat.last_name.strip()}"
+            name_ratio = SequenceMatcher(None, target_name, full_name.lower()).ratio()
+            score = 0.0
+            reasons: list[str] = []
+
+            if name_ratio >= 0.78:
+                score += 0.4 * name_ratio
+                reasons.append(f"name_similarity:{name_ratio:.2f}")
+            if pat.date_of_birth == payload.date_of_birth:
+                score += 0.3
+                reasons.append("dob_match")
+            if payload.phone and pat.phone.strip() == payload.phone.strip():
+                score += 0.25
+                reasons.append("phone_match")
+            if payload.email and pat.email and pat.email.lower() == str(payload.email).lower():
+                score += 0.2
+                reasons.append("email_match")
+
+            score = round(min(1.0, score), 3)
+            if score >= min_score and reasons:
+                risk = "high" if score >= 0.75 else ("moderate" if score >= 0.55 else "low")
+                scored.append(
+                    ScoredDuplicateCandidate(
+                        patient_id=pat.id,
+                        mrn=pat.mrn,
+                        full_name=full_name,
+                        date_of_birth=pat.date_of_birth,
+                        phone=pat.phone,
+                        match_reason=",".join(reasons),
+                        confidence_score=score,
+                        risk_level=risk,
+                    )
+                )
+
+        scored.sort(key=lambda c: c.confidence_score, reverse=True)
+        return scored
+
+    def get_consent_summary(
+        self,
+        principal: AuthenticatedPrincipal,
+        patient_id: str,
+        *,
+        within_days: int = 30,
+    ) -> PatientConsentSummaryResponse:
+        patient = self.get_authorized_patient(principal, patient_id)
+        consents = list(
+            self.session.scalars(
+                select(PatientConsent).where(
+                    PatientConsent.organization_id == principal.organization_id,
+                    PatientConsent.patient_id == patient.id,
+                )
+            ).all()
+        )
+        now = datetime.now(timezone.utc)
+        soon_cutoff = now + timedelta(days=within_days)
+
+        active_types: set[str] = set()
+        active_count = 0
+        revoked_count = 0
+        expired_count = 0
+        expiring_soon_count = 0
+
+        for c in consents:
+            exp = c.expires_at
+            if exp is not None and exp.tzinfo is None:
+                exp = exp.replace(tzinfo=timezone.utc)
+            if not c.granted or c.revoked_at is not None:
+                revoked_count += 1
+            elif exp is not None and exp <= now:
+                expired_count += 1
+            else:
+                active_count += 1
+                active_types.add(c.consent_type)
+                if exp is not None and exp <= soon_cutoff:
+                    expiring_soon_count += 1
+
+        return PatientConsentSummaryResponse(
+            patient_id=patient.id,
+            total_records=len(consents),
+            active_count=active_count,
+            revoked_count=revoked_count,
+            expired_count=expired_count,
+            expiring_soon_count=expiring_soon_count,
+            active_consent_types=sorted(active_types),
         )
